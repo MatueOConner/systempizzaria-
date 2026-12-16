@@ -36,7 +36,7 @@ alteração no código ──► git push na main ──► GitHub Actions (veri
 ## Instalação (uma única vez)
 
 ### 1. Banco de dados no Neon
-1. Em https://console.neon.tech, crie um projeto. Região: AWS São Paulo (sa-east-1), se disponível.
+1. Em https://console.neon.tech, crie um projeto. Região: **AWS US East (N. Virginia)**, a mesma do Render (`region: virginia` no render.yaml); banco e site na mesma região deixam o sistema rápido.
 2. Clique em **Connect**, marque **Connection pooling** e copie a *connection string*.
    Não é preciso rodar nenhum SQL: as tabelas são criadas automaticamente na primeira publicação.
    (Se você já rodou o `schema.sql` antigo à mão, o sistema reconhece isso e não recria nada.)
