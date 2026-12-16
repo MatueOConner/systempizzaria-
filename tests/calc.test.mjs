@@ -22,3 +22,15 @@ test("mensal sem duplicidade", () => {
   assert.equal(r.caixaFisico, 100000-30000);               // dinheiro − saídas do caixa
   assert.equal(r.banco, 50000-30000-15000);
 });
+
+import { calcularTaxa, taxasDa, lerPct, pct } from "../.test-build/taxas.js";
+test("taxas da maquininha (exemplos do dono)", () => {
+  const t = taxasDa(null);
+  assert.deepEqual(calcularTaxa(10000, t.debito), { taxa: 200, liquido: 9800 });        // 100,00 − 2%   = 98,00
+  assert.deepEqual(calcularTaxa(10000, t.credito), { taxa: 400, liquido: 9600 });       // 100,00 − 4%   = 96,00
+  assert.deepEqual(calcularTaxa(10000, t.infinite_deb), { taxa: 140, liquido: 9860 });  // 100,00 − 1,4% = 98,60
+  assert.deepEqual(calcularTaxa(10000, t.infinite_cre), { taxa: 300, liquido: 9700 });  // 100,00 − 3%   = 97,00
+  assert.deepEqual(calcularTaxa(3333, 140), { taxa: 47, liquido: 3286 });               // arredonda centavo
+  assert.equal(taxasDa({ taxas_cartao: { credito: 350 } }).credito, 350);
+  assert.equal(lerPct("1,4"), 140); assert.equal(lerPct("abc"), null); assert.equal(pct(140), "1,4%");
+});

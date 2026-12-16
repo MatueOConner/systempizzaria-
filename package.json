@@ -1,7 +1,7 @@
 {
   "name": "gestao-financeira",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,7 +11,7 @@
     "migrar:status": "node scripts/migrar.mjs --status",
     "verificar": "node scripts/verificar.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsc lib/calc.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck; node -e \"require('fs').writeFileSync('.test-build/package.json','{\\\"type\\\":\\\"module\\\"}')\" && node --test tests/calc.test.mjs",
+    "test": "tsc lib/calc.ts lib/taxas.ts --outDir .test-build --module es2020 --target es2020 --skipLibCheck; node -e \"require('fs').writeFileSync('.test-build/package.json','{\\\"type\\\":\\\"module\\\"}')\" && node --test tests/calc.test.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "redefinir-senha": "node scripts/redefinir-senha.mjs"
   },

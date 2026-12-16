@@ -90,3 +90,10 @@ const sobra = (await dbq({ table: "entradas", filters: [["empresa_id","eq",A.id]
 const dez1 = (await dbq({ table: "entradas", filters: [["empresa_id","eq",A.id],["fechamento_id","eq",f.id]] })).j.data;
 ok(des.j?.data?.entradas === 2 && sobra.length === 0 && dez1.length === 5, "desfazer remove só o que foi importado");
 ok((await call("/api/importar", { empresa_id: A.id, arquivo: "teste.xlsx", meses: pacote })).j?.data?.dias === 1, "depois de desfeita, pode importar de novo");
+
+// ---------- calculadora de cartão (taxas) ----------
+const venda = await dbq({ table: "entradas", op: "insert", values: { empresa_id: A.id, fechamento_id: f.id, tipo: "credito", valor: "96.00", valor_bruto: "100.00", taxa_bp: 400, modalidade: "credito" } });
+ok(venda.s === 200 && venda.j.data[0].valor_bruto === "100.00" && venda.j.data[0].taxa_bp === 400, "venda no crédito grava líquido 96,00 + venda 100,00 + taxa 4%");
+ok((await dbq({ table: "entradas", op: "insert", values: { empresa_id: A.id, fechamento_id: f.id, tipo: "debito", valor: "120.00", valor_bruto: "100.00", taxa_bp: 200, modalidade: "debito" } })).s === 400, "banco recusa líquido maior que a venda");
+ok((await dbq({ table: "entradas", op: "insert", values: { empresa_id: A.id, fechamento_id: f.id, tipo: "debito", valor: "98.00", valor_bruto: "100.00", taxa_bp: 200, modalidade: "visa_gold" } })).s === 400, "banco recusa modalidade desconhecida");
+ok((await dbq({ table: "empresas", op: "update", values: { taxas_cartao: { debito: 150 } }, filters: [["id","eq",A.id]] })).j.data?.[0]?.taxas_cartao?.debito === 150, "taxas da empresa salvas");

@@ -6,6 +6,9 @@ import { q, garantirFechamento } from "@/lib/data";
 import { resumoDiario, sum, toC } from "@/lib/calc";
 import { brl, dataBR, hojeISO, FORMAS, ORIGENS } from "@/lib/format";
 import { Btn, Card, Input, Money, Select, Modal, Th, Td, erro } from "@/components/ui";
+import CalculadoraCartao from "@/components/CalculadoraCartao";
+import { MODALIDADES, calcularTaxa, modalidade, pct, taxasDa, type Modalidade } from "@/lib/taxas";
+import { fromC } from "@/lib/calc";
 
 type Ent = { id: string; tipo: string; valor: string; referencia: string | null };
 type Sai = { id: string; descricao: string; categoria_id: string | null; valor: string; forma_pagamento: string | null; origem: string | null; conta_pagar_id: string | null };
@@ -34,6 +37,7 @@ export default function FechamentoDiario() {
   useEffect(() => { db().from("categorias").select("*").eq("empresa_id", empresa!.id).eq("tipo", "saida").order("nome").then(({ data }) => setCats(data ?? [])); }, [empresa]);
 
   const r = resumoDiario(ent as any, sai);
+  const taxas = taxasDa(empresa as any);
   const nomeCat = (id: string | null) => cats.find((c) => c.id === id)?.nome ?? "";
 
   async function adicionar(tipo: string, valor: string, referencia: string) {
@@ -42,6 +46,18 @@ export default function FechamentoDiario() {
       const { error } = await db().from("entradas").insert({ empresa_id: empresa!.id, fechamento_id: f, tipo, valor, referencia: referencia || null });
       if (error) throw error; carregar();
     } catch (e) { erro(e); }
+  }
+  /** Venda no cartão pela calculadora: grava o LÍQUIDO (venda − taxa) e guarda venda, taxa e modalidade. */
+  async function adicionarCartao(mod: Modalidade, venda: string, referencia: string): Promise<boolean> {
+    try {
+      const m = MODALIDADES.find((x) => x.id === mod)!;
+      const { liquido } = calcularTaxa(toC(venda), taxas[mod]);
+      if (liquido <= 0) { alert("Valor muito baixo."); return false; }
+      const f = fid ?? (await garantirFechamento(empresa!.id, data));
+      const { error } = await db().from("entradas").insert({ empresa_id: empresa!.id, fechamento_id: f, tipo: m.tipo, valor: fromC(liquido),
+        valor_bruto: venda, taxa_bp: taxas[mod], modalidade: mod, referencia: referencia || null });
+      if (error) throw error; await carregar(); return true;
+    } catch (e) { erro(e); return false; }
   }
   async function excluir(tabela: string, id: string, vinculo?: string | null) {
     if (vinculo) return alert("Esta saída veio de uma conta a pagar. Para removê-la, desmarque a conta como paga em Contas a Pagar.");
@@ -58,7 +74,8 @@ export default function FechamentoDiario() {
         <Input type="date" value={data} onChange={(e: any) => e.target.value && setData(e.target.value)} />
         <Btn onClick={() => window.print()} disabled={!fid}>🖨 IMPRIMIR FECHAMENTO</Btn></div></div>
 
-    <div className="no-print space-y-6">
+    <div className="no-print grid xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+    <div className="space-y-6 min-w-0">
       <div className="grid lg:grid-cols-3 gap-4">
         <Tabela {...tp} titulo="DINHEIRO" tipos={["dinheiro"]} />
         <Tabela {...tp} titulo="CARTÃO" tipos={["debito", "credito"]} />
@@ -96,6 +113,10 @@ export default function FechamentoDiario() {
         {ultimos.map((u) => <Btn key={u.data} v="outline" onClick={() => setData(u.data)}>{dataBR(u.data)}</Btn>)}
         {!ultimos.length && <span className="text-sm text-slate-500">Nenhum fechamento ainda.</span>}</div></Card>
     </div>
+    <aside className="xl:sticky xl:top-6 order-first xl:order-none">
+      <CalculadoraCartao taxas={taxas} entradas={ent} onAdicionar={adicionarCartao} />
+    </aside>
+    </div>
 
     {/* ---------- COMPROVANTE PARA IMPRESSÃO ---------- */}
     <div className="print-only"><div className="recibo">
@@ -118,7 +139,7 @@ export default function FechamentoDiario() {
     </div></div>
 
     <Modal open={!!edit} title="Editar lançamento" onClose={() => setEdit(null)}>
-      {edit && <EditForm edit={edit} cats={cats} onSalvo={() => { setEdit(null); carregar(); }} empresaId={empresa!.id} />}</Modal>
+      {edit && <EditForm edit={edit} cats={cats} onSalvo={() => { setEdit(null); carregar(); }} empresaId={empresa!.id} taxas={taxas} />}</Modal>
   </div>;
 }
 
@@ -141,15 +162,32 @@ function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className
   </Card>;
 }
 
-function EditForm({ edit, cats, onSalvo, empresaId }: any) {
+function EditForm({ edit, cats, onSalvo, empresaId, taxas }: any) {
   const [f, setF] = useState<any>({ ...edit.reg });
+  const calc = edit.tabela === "entradas" && !!f.modalidade;   // lançado pela calculadora de cartão
+  const prev = calc && f.valor_bruto ? calcularTaxa(toC(f.valor_bruto), taxas[f.modalidade]) : null;
   async function salvar(e: any) {
-    e.preventDefault(); if (!f.valor) return alert("Valor inválido.");
+    e.preventDefault();
+    if (calc) {
+      if (!f.valor_bruto || !prev || prev.liquido <= 0) return alert("Valor da venda inválido.");
+      const m = MODALIDADES.find((x) => x.id === f.modalidade)!;
+      const { error } = await db().from("entradas").update({ tipo: m.tipo, modalidade: m.id, valor_bruto: f.valor_bruto, taxa_bp: taxas[m.id], valor: fromC(prev.liquido), referencia: f.referencia })
+        .eq("id", f.id).eq("empresa_id", empresaId);
+      return error ? erro(error) : onSalvo();
+    }
+    if (!f.valor) return alert("Valor inválido.");
     const campos = edit.tabela === "entradas" ? { tipo: f.tipo, valor: f.valor, referencia: f.referencia } :
       { descricao: f.descricao, categoria_id: f.categoria_id || null, valor: f.valor, forma_pagamento: f.forma_pagamento, origem: f.origem };
     const { error } = await db().from(edit.tabela).update(campos).eq("id", f.id).eq("empresa_id", empresaId);
     if (error) erro(error); else onSalvo();
   }
+  if (calc) return <form onSubmit={salvar} className="space-y-3">
+    <Select label="Modalidade" value={f.modalidade} onChange={(e: any) => setF({ ...f, modalidade: e.target.value })}>
+      {MODALIDADES.map((m) => <option key={m.id} value={m.id}>{m.nome} ({pct(taxas[m.id])})</option>)}</Select>
+    <Money label="Valor da venda" value={f.valor_bruto} onChange={(v) => setF({ ...f, valor_bruto: v })} />
+    <Input label="Referência / comanda" value={f.referencia ?? ""} onChange={(e: any) => setF({ ...f, referencia: e.target.value })} />
+    <p className="text-sm">Taxa: <b className="text-red-600">{prev ? brl(prev.taxa) : "—"}</b> · Entra no cartão: <b>{prev ? brl(prev.liquido) : "—"}</b></p>
+    <Btn className="w-full">Salvar</Btn></form>;
   return <form onSubmit={salvar} className="space-y-3">
     {edit.tabela === "entradas" ? <>
       <Select label="Tipo" value={f.tipo} onChange={(e: any) => setF({ ...f, tipo: e.target.value })}><option value="dinheiro">Dinheiro</option><option value="debito">Cartão débito</option><option value="credito">Cartão crédito</option>{f.tipo === "cartao" && <option value="cartao">Cartão (não separado)</option>}<option value="pix">Pix</option></Select>
@@ -167,16 +205,18 @@ function Tabela({ titulo, tipos, ent, r, adicionar, setEdit, excluir }: any) {
     const linhas = ent.filter((e: any) => tipos.includes(e.tipo) || (tipos.includes("debito") && e.tipo === "cartao"));  // "cartao" = não separado (importado)
     const add = (e: any) => { e.preventDefault(); if (!v) return alert("Informe um valor válido."); adicionar(tipo, v, ref); setV(""); setRef(""); setK(k + 1); };
     return <Card title={titulo} cor="var(--pl-cab)">
+      {tipos.length > 1 ? <p className="text-sm text-slate-500 mb-3 rounded-lg border border-dashed border-slate-300 px-3 py-2"><span className="xl:hidden">Lance as vendas na <b>Calculadora de cartão</b> (acima).</span><span className="hidden xl:inline">Lance as vendas na <b>Calculadora de cartão</b> ao lado →</span> O valor entra aqui já sem a taxa.</p> :
       <form onSubmit={add} className="flex gap-2 items-end mb-3 flex-wrap">
-        {tipos.length > 1 && <Select value={tipo} onChange={(e: any) => setTipo(e.target.value)} className="w-28"><option value="debito">Débito</option><option value="credito">Crédito</option></Select>}
         <Money key={k} value={v} onChange={setV} className="w-28" />
         <Input placeholder={tipos[0] === "dinheiro" ? "Comanda" : "Ref."} value={ref} onChange={(e: any) => setRef(e.target.value)} className="flex-1 min-w-[70px]" />
-        <Btn>+</Btn></form>
+        <Btn>+</Btn></form>}
       <div className="max-h-72 overflow-auto"><table className="w-full text-sm"><tbody>
         {linhas.map((l: any, i: number) => <tr key={l.id}><Td className="text-slate-400 w-6">{i + 1}</Td>
-          {tipos.length > 1 && <Td><span className={`text-xs px-2 py-0.5 rounded ${l.tipo === "debito" ? "bg-sky-100 text-sky-700" : l.tipo === "credito" ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>{l.tipo === "debito" ? "Débito" : l.tipo === "credito" ? "Crédito" : "Não separado"}</span></Td>}
-          <Td className="text-slate-500">{l.referencia}</Td><Td r>{brl(toC(l.valor))}</Td>
-          <Td r><button className="text-slate-400 hover:text-slate-700 mr-2" onClick={() => setEdit({ tabela: "entradas", reg: l })}>✎</button>
+          {tipos.length > 1 && <Td><span className={`text-xs px-2 py-0.5 rounded whitespace-nowrap ${l.tipo === "debito" ? "bg-sky-100 text-sky-700" : l.tipo === "credito" ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>{modalidade(l.modalidade)?.nome ?? (l.tipo === "debito" ? "Débito" : l.tipo === "credito" ? "Crédito" : "Não separado")}</span>
+            {l.valor_bruto && <div className="text-[11px] text-slate-400 mt-1 whitespace-nowrap" title="Valor da venda − taxa do banco">{brl(toC(l.valor_bruto))} − {pct(l.taxa_bp)}</div>}
+            {l.referencia && <div className="text-[11px] text-slate-500 truncate max-w-[9rem]" title={l.referencia}>{l.referencia}</div>}</Td>}
+          {tipos.length === 1 && <Td className="text-slate-500">{l.referencia}</Td>}<Td r className="whitespace-nowrap">{brl(toC(l.valor))}</Td>
+          <Td r className="whitespace-nowrap"><button className="text-slate-400 hover:text-slate-700 mr-2" onClick={() => setEdit({ tabela: "entradas", reg: l })}>✎</button>
             <button className="text-red-400 hover:text-red-600" onClick={() => excluir("entradas", l.id)}>✕</button></Td></tr>)}
       </tbody></table></div>
       <div className="border-t mt-2 pt-2 text-sm space-y-1">

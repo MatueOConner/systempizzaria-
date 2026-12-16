@@ -3,6 +3,15 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.5.0 — 2026-12-16
+- **Calculadora de cartão** no Fechamento diário (à direita; no celular, no topo): escolhe Débito,
+  Crédito, Infinite DEB ou Infinite CRÉ, digita o valor da venda e o valor LÍQUIDO (venda − taxa
+  do banco) entra no CARTÃO. Mostra o resumo do dia: vendas, taxas e líquido por modalidade.
+- Taxas padrão: débito 2%, crédito 4%, Infinite DEB 1,4%, Infinite CRÉ 3%; editáveis por empresa
+  em Configurações → Taxas da maquininha.
+- No quadro CARTÃO cada lançamento mostra a modalidade, a venda e a taxa; editar recalcula o líquido.
+- Banco: migração 0003 (somente adições).
+
 ## v1.4.0 — 2026-12-16
 - Favicon próprio: um gráfico de pizza financeiro (verde e azul) cuja fatia destacada é uma pizza
   de verdade, com borda, queijo e calabresa, nas cores da planilha.

@@ -6,6 +6,8 @@ import { q } from "@/lib/data";
 import { Btn, Card, Input, Select, Th, Td, erro } from "@/components/ui";
 import FormEmpresa from "@/components/FormEmpresa";
 import Link from "next/link";
+import { MODALIDADES, calcularTaxa, lerPct, pct, taxasDa } from "@/lib/taxas";
+import { brl } from "@/lib/format";
 
 const TAB: Record<string, string> = { entradas: "Entrada", saidas: "Saída diária", contas_pagar: "Conta a pagar", pagamentos_funcionarios: "Pagamento funcionário",
   funcionarios: "Funcionário", fechamentos_diarios: "Fechamento", categorias: "Categoria", empresas: "Empresa", contas_bancarias: "Conta bancária", importacoes: "Importação" };
@@ -17,6 +19,15 @@ export default function Configuracoes() {
   const [nc, setNc] = useState({ nome: "", tipo: "saida" }); const [nb, setNb] = useState({ nome: "", banco: "" });
   const [senha, setSenha] = useState(""); const [atual, setAtual] = useState("");
   const E = empresa!.id;
+  const [taxasTxt, setTaxasTxt] = useState<Record<string, string>>({});
+  useEffect(() => { const t = taxasDa(empresa as any); setTaxasTxt(Object.fromEntries(MODALIDADES.map((m) => [m.id, (t[m.id] / 100).toString().replace(".", ",")]))); }, [empresa]);
+  async function salvarTaxas(e: any) {
+    e.preventDefault();
+    const obj: Record<string, number> = {};
+    for (const m of MODALIDADES) { const bp = lerPct(taxasTxt[m.id] ?? ""); if (bp === null) return alert(`Taxa inválida em ${m.nome}. Use, por exemplo, 1,4`); obj[m.id] = bp; }
+    const { error } = await db().from("empresas").update({ taxas_cartao: obj }).eq("id", E);
+    if (error) erro(error); else { alert("Taxas salvas. Valem para os próximos lançamentos; os já feitos não mudam."); recarregar(); }
+  }
 
   const carregar = useCallback(async () => {
     const s = db();
@@ -59,6 +70,16 @@ export default function Configuracoes() {
           <form onSubmit={addBanco} className="flex gap-2 mb-2"><Input placeholder="Nome (ex.: Conta PJ)" value={nb.nome} onChange={(e: any) => setNb({ ...nb, nome: e.target.value })} className="flex-1" />
             <Input placeholder="Banco" value={nb.banco} onChange={(e: any) => setNb({ ...nb, banco: e.target.value })} className="w-32" /><Btn>+</Btn></form>
           {bancos.map((b) => <div key={b.id} className="text-sm py-1">{b.nome} <span className="text-slate-400">{b.banco}</span></div>)}
+        </Card>
+        <Card title="Taxas da maquininha (cartão)">
+          <form onSubmit={salvarTaxas} className="space-y-2">
+            {MODALIDADES.map((m) => { const bp = lerPct(taxasTxt[m.id] ?? ""); const ex = bp !== null ? calcularTaxa(10000, bp).liquido : null;
+              return <div key={m.id} className="flex items-center gap-3">
+                <span className="w-28 text-sm font-medium">{m.nome}</span>
+                <Input value={taxasTxt[m.id] ?? ""} onChange={(e: any) => setTaxasTxt({ ...taxasTxt, [m.id]: e.target.value })} className="w-20" inputMode="decimal" />
+                <span className="text-sm text-slate-500">% → R$ 100,00 vira {ex !== null ? brl(ex) : "—"}</span></div>; })}
+            <div className="flex items-center justify-between pt-2"><span className="text-xs text-slate-500">Padrão: débito 2%, crédito 4%, Infinite DEB 1,4%, Infinite CRÉ 3%.</span><Btn>Salvar taxas</Btn></div>
+          </form>
         </Card>
         <Card title="Importar planilha antiga">
           <p className="text-sm text-slate-600 mb-3">Traga os meses das planilhas de Excel para o sistema, com prévia e opção de desfazer.</p>

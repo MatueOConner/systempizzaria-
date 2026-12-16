@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useRouter } from "next/navigation";
 import { db } from "./db";
 
-export type Empresa = { id: string; razao_social: string; nome_fantasia: string | null; cnpj: string | null; endereco: string | null; telefone: string | null; logo_url: string | null };
+export type Empresa = { id: string; razao_social: string; nome_fantasia: string | null; cnpj: string | null; endereco: string | null; telefone: string | null; logo_url: string | null; taxas_cartao?: Record<string, number> | null };
 const Ctx = createContext<{ empresa: Empresa | null; recarregar: () => void }>({ empresa: null, recarregar: () => {} });
 export const KEY = "empresa_atual";
 export const useEmpresa = () => useContext(Ctx);
