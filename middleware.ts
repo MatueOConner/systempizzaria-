@@ -11,4 +11,4 @@ export async function middleware(req: NextRequest) {
   if (p === "/") return NextResponse.redirect(new URL("/empresas", req.url));
   return NextResponse.next();
 }
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|manifest.webmanifest|icons/).*)"] };

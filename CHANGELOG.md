@@ -3,6 +3,11 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.4.0 — 2026-12-16
+- Favicon próprio: um gráfico de pizza financeiro (verde e azul) cuja fatia destacada é uma pizza
+  de verdade, com borda, queijo e calabresa, nas cores da planilha.
+- Ícone para "Adicionar à tela inicial" no celular (iPhone e Android) e cor da barra do navegador.
+
 ## v1.3.0 — 2026-12-16
 - Modo escuro em todas as telas, ligado por padrão. Botão "☾ Modo escuro / ☀ Modo claro" na barra
   lateral (no celular, no topo), na tela de login e na lista de empresas; a escolha fica salva no navegador.
