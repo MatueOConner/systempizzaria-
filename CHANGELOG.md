@@ -3,6 +3,11 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.3.0 — 2026-12-16
+- Modo escuro em todas as telas, ligado por padrão. Botão "☾ Modo escuro / ☀ Modo claro" na barra
+  lateral (no celular, no topo), na tela de login e na lista de empresas; a escolha fica salva no navegador.
+- As cores da planilha ganharam versões escuras; a impressão continua sempre clara.
+
 ## v1.2.0 — 2026-12-16
 - Fechamento mensal com o visual da planilha: mesmas cores (cabeçalho laranja, DATA verde, linhas
   cinza/branco, PAG. JOÃO amarelo, SAÍDAS amarelo-claro, TOTAL azul, totais em preto).

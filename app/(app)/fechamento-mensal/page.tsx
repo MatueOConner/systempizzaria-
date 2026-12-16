@@ -118,8 +118,8 @@ export default function FechamentoMensal() {
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4 text-sm tabular-nums space-y-1">
           <div className="flex justify-between"><span>Faturamento bruto</span><span>{brl(r.faturamentoBruto)}</span></div>
-          <div className="flex justify-between" style={{ color: "#9a6b00" }}><span>− Saídas dos dias</span><span>{brl(r.totalSaidas)}</span></div>
-          <div className="flex justify-between" style={{ color: "#9a6b00" }}><span>− Pagamentos de funcionários</span><span>{brl(r.totalFuncionarios)}</span></div>
+          <div className="flex justify-between text-amber-700"><span>− Saídas dos dias</span><span>{brl(r.totalSaidas)}</span></div>
+          <div className="flex justify-between text-amber-700"><span>− Pagamentos de funcionários</span><span>{brl(r.totalFuncionarios)}</span></div>
           <div className="flex justify-between text-red-600"><span>− Contas pagas</span><span>{brl(r.totalContasPagas)}</span></div>
         </div>
         <div className="caixa-preta rounded-xl p-5 text-right">

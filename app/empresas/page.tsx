@@ -5,6 +5,7 @@ import { db, auth } from "@/lib/db";
 import { KEY, type Empresa } from "@/lib/empresa";
 import { Btn, Modal } from "@/components/ui";
 import FormEmpresa from "@/components/FormEmpresa";
+import ModoEscuro from "@/components/ModoEscuro";
 
 export default function Empresas() {
   const [lista, setLista] = useState<Empresa[] | null>(null);
@@ -15,7 +16,7 @@ export default function Empresas() {
   const abrir = (id: string) => { localStorage.setItem(KEY, id); router.push("/dashboard"); };
   return <div className="min-h-screen p-6 md:p-12 max-w-4xl mx-auto">
     <div className="flex justify-between items-center mb-6"><h1 className="text-2xl font-bold">Suas empresas</h1>
-      <div className="flex gap-2"><Btn onClick={() => setModal({})}>+ Nova empresa</Btn>
+      <div className="flex gap-2"><ModoEscuro className="border border-slate-300 hover:bg-slate-100" /><Btn onClick={() => setModal({})}>+ Nova empresa</Btn>
         <Btn v="ghost" onClick={async () => { await auth.sair(); router.push("/login"); }}>Sair</Btn></div></div>
     {lista === null ? <p>Carregando…</p> : lista.length === 0 ? <p className="text-slate-500">Nenhuma empresa cadastrada. Clique em “Nova empresa”.</p> :
       <div className="grid md:grid-cols-2 gap-4">{lista.map((e) =>

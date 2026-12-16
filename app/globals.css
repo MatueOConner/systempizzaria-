@@ -43,3 +43,69 @@ body { background: #f1f5f9; color: #0f172a; }
 .caixa-preta { background: #000; color: #fff; }
 .caixa-bruto { background: var(--pl-bruto); color: #fff; }
 @media print { .planilha, .caixa-preta, .caixa-bruto, .planilha * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* =====================================================================
+   MODO ESCURO (classe "dark" no <html>; botão ☾/☀ na barra lateral).
+   Só vale na tela: a impressão sai sempre clara, como a planilha.
+   ===================================================================== */
+@media screen {
+  html.dark { color-scheme: dark; }
+  .dark body { background: #0e131b; color: #e2e8f0; }
+
+  /* superfícies */
+  .dark .bg-white { background-color: #161d28 !important; }
+  .dark .bg-slate-50 { background-color: #1c2532 !important; }
+  .dark .bg-slate-100 { background-color: #243041 !important; }
+  .dark .bg-slate-200 { background-color: #2b3749 !important; }
+  .dark aside.bg-slate-900, .dark div.bg-slate-900 { background-color: #0a0e14 !important; border-right: 1px solid #1f2836; }
+  .dark .shadow-sm, .dark .shadow-xl { box-shadow: 0 1px 2px rgba(0,0,0,.5) !important; }
+
+  /* textos */
+  .dark .text-slate-900, .dark .text-slate-800, .dark .text-black { color: #f1f5f9 !important; }
+  .dark .text-slate-700, .dark .text-slate-600 { color: #cbd5e1 !important; }
+  .dark .text-slate-500 { color: #9aa6b8 !important; }
+  .dark .text-slate-400 { color: #7d8899 !important; }
+  .dark .text-red-600 { color: #f87171 !important; }
+  .dark .text-emerald-600 { color: #34d399 !important; }
+  .dark .text-amber-600, .dark .text-amber-700 { color: #fbbf24 !important; }
+
+  /* bordas */
+  .dark .border, .dark .border-slate-100, .dark .border-slate-200, .dark .border-slate-300, .dark .border-t, .dark .border-b { border-color: #2c3747 !important; }
+
+  /* campos */
+  .dark input, .dark select, .dark textarea { background-color: #0e131b !important; color: #e5e7eb; border-color: #3a4658 !important; }
+  .dark input::placeholder { color: #6b7686; }
+  .dark input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.85); }
+
+  /* botões */
+  .dark button.bg-slate-900, .dark a.bg-slate-900 { background-color: #e2e8f0 !important; color: #0f172a !important; }
+  .dark button.bg-slate-900:hover, .dark a.bg-slate-900:hover { background-color: #cbd5e1 !important; }
+  .dark .hover\:bg-slate-50:hover, .dark .hover\:bg-slate-100:hover { background-color: #243041 !important; }
+  .dark .hover\:bg-red-50:hover { background-color: #3b1d22 !important; }
+
+  /* etiquetas */
+  .dark .bg-emerald-100 { background-color: #0f3b2c !important; } .dark .text-emerald-700 { color: #6ee7b7 !important; }
+  .dark .bg-amber-100 { background-color: #3d2e0c !important; }
+  .dark .bg-red-100 { background-color: #44191d !important; } .dark .text-red-700 { color: #fca5a5 !important; }
+  .dark .bg-sky-100 { background-color: #0c3348 !important; } .dark .text-sky-700 { color: #7dd3fc !important; }
+  .dark .bg-violet-100 { background-color: #2e2150 !important; } .dark .text-violet-700 { color: #c4b5fd !important; }
+
+  /* cores da planilha em versão escura (mesma ideia de cor, sem ofuscar) */
+  .dark {
+    --pl-cab: #4a3324; --pl-data: #27412a; --pl-zebra: #1e2633; --pl-joao: #7a5800;
+    --pl-saida: #4d4216; --pl-total: #22324b; --pl-bruto: #a30000; --pl-lateral: #5a3a28;
+  }
+  .dark .planilha th, .dark .planilha td { border-color: #3a4658; }
+  .dark .planilha thead th { color: #fde6d4; }
+  .dark .planilha tbody td { color: #e5e7eb; }
+  .dark .planilha td.zero { color: #6b7686; }
+  .dark .planilha tfoot td { background: #000; border-color: #3a4658; }
+  .dark .planilha .conta-nome { color: #ff6b6b; }
+  .dark .planilha .conta-valor { color: #ffb4b4; }
+  .dark .caixa-preta { background: #000; border: 1px solid #2c3747; }
+
+  /* gráficos */
+  .dark .recharts-cartesian-grid line { stroke: #2c3747; }
+  .dark .recharts-text { fill: #9aa6b8; }
+  .dark .recharts-default-tooltip { background: #161d28 !important; border-color: #2c3747 !important; }
+}
