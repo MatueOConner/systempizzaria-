@@ -1,0 +1,20 @@
+import { test } from "node:test"; import assert from "node:assert";
+import { toC, fromC, parseBRL, resumoDiario, resultadoPeriodo } from "../.test-build/calc.js";
+test("centavos exatos", () => { assert.equal(toC("0.1") + toC("0.2"), 30); assert.equal(fromC(toC("1234.5")), "1234.50"); assert.equal(parseBRL("1.234,56"), "1234.56"); assert.equal(parseBRL("abc"), null); });
+test("diário", () => {
+  const r = resumoDiario([{tipo:"dinheiro",valor:"100.10"},{tipo:"debito",valor:"50"},{tipo:"credito",valor:"25.55"},{tipo:"pix",valor:"10"}],[{valor:"30.05"}]);
+  assert.equal(r.cartao, 7555); assert.equal(r.totalEntradas, 18565); assert.equal(r.resultado, 15560);
+});
+test("mensal sem duplicidade", () => {
+  const r = resultadoPeriodo({ fechamentos:[{id:"f",data:"2026-12-01"}],
+    entradas:[{fechamento_id:"f",tipo:"dinheiro",valor:"1000"},{fechamento_id:"f",tipo:"pix",valor:"500"}],
+    saidas:[{fechamento_id:"f",valor:"100",origem:"caixa"},{fechamento_id:"f",valor:"200",origem:"caixa",conta_pagar_id:"c1"}],
+    pagamentos:[{funcionario_id:"j",data:"2026-12-01",valor:"300",origem:"banco"}],
+    contasPagas:[{id:"c1",valor:"200",origem:"caixa"},{id:"c2",valor:"150",origem:"banco"}],
+    contasPendentes:[{id:"c3",valor:"80",vencimento:"2026-12-20"}] });
+  assert.equal(r.faturamentoBruto, 150000);                // bruto nunca desconta
+  assert.equal(r.realizado, 150000-30000-30000-15000);     // c1 não descontada 2x
+  assert.equal(r.projetado, r.realizado-8000);
+  assert.equal(r.caixaFisico, 100000-30000);               // dinheiro − saídas do caixa
+  assert.equal(r.banco, 50000-30000-15000);
+});

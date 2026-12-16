@@ -1,0 +1,16 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+body { background: #f1f5f9; color: #0f172a; }
+.print-only { display: none; }
+@media print {
+  @page { margin: 10mm; }
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+}
+/* Comprovante de fechamento: fundo branco, bordas pretas, compacto */
+.recibo { width: 80mm; font-family: Arial, sans-serif; font-size: 11px; color: #000; }
+.recibo table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+.recibo th, .recibo td { border: 1px solid #000; padding: 2px 5px; }
+.recibo th { background: #fff; text-align: center; font-weight: 700; }
+.recibo td.v { text-align: right; white-space: nowrap; }
+.recibo tr.t td { font-weight: 700; font-size: 12px; }

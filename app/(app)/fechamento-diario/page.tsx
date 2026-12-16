@@ -1,0 +1,186 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useEmpresa } from "@/lib/empresa";
+import { db } from "@/lib/db";
+import { q, garantirFechamento } from "@/lib/data";
+import { resumoDiario, sum, toC } from "@/lib/calc";
+import { brl, dataBR, hojeISO, FORMAS, ORIGENS } from "@/lib/format";
+import { Btn, Card, Input, Money, Select, Modal, Th, Td, erro } from "@/components/ui";
+
+type Ent = { id: string; tipo: string; valor: string; referencia: string | null };
+type Sai = { id: string; descricao: string; categoria_id: string | null; valor: string; forma_pagamento: string | null; origem: string | null; conta_pagar_id: string | null };
+
+export default function FechamentoDiario() {
+  const { empresa } = useEmpresa();
+  const [data, setData] = useState(hojeISO());
+  const [fid, setFid] = useState<string | null>(null);
+  const [ent, setEnt] = useState<Ent[]>([]);
+  const [sai, setSai] = useState<Sai[]>([]);
+  const [cats, setCats] = useState<any[]>([]);
+  const [edit, setEdit] = useState<{ tabela: "entradas" | "saidas"; reg: any } | null>(null);
+  const [ultimos, setUltimos] = useState<any[]>([]);
+
+  const carregar = useCallback(async () => {
+    const s = db();
+    const f = await q<any>(s.from("fechamentos_diarios").select("id").eq("empresa_id", empresa!.id).eq("data", data).maybeSingle());
+    setFid(f?.id ?? null);
+    if (f) {
+      setEnt(await q<Ent[]>(s.from("entradas").select("*").eq("empresa_id", empresa!.id).eq("fechamento_id", f.id).order("created_at")));
+      setSai(await q<Sai[]>(s.from("saidas").select("*").eq("empresa_id", empresa!.id).eq("fechamento_id", f.id).order("created_at")));
+    } else { setEnt([]); setSai([]); }
+    setUltimos(await q<any[]>(s.from("fechamentos_diarios").select("data").eq("empresa_id", empresa!.id).order("data", { ascending: false }).limit(10)));
+  }, [empresa, data]);
+  useEffect(() => { carregar().catch(erro); }, [carregar]);
+  useEffect(() => { db().from("categorias").select("*").eq("empresa_id", empresa!.id).eq("tipo", "saida").order("nome").then(({ data }) => setCats(data ?? [])); }, [empresa]);
+
+  const r = resumoDiario(ent as any, sai);
+  const nomeCat = (id: string | null) => cats.find((c) => c.id === id)?.nome ?? "";
+
+  async function adicionar(tipo: string, valor: string, referencia: string) {
+    try {
+      const f = fid ?? (await garantirFechamento(empresa!.id, data));
+      const { error } = await db().from("entradas").insert({ empresa_id: empresa!.id, fechamento_id: f, tipo, valor, referencia: referencia || null });
+      if (error) throw error; carregar();
+    } catch (e) { erro(e); }
+  }
+  async function excluir(tabela: string, id: string, vinculo?: string | null) {
+    if (vinculo) return alert("Esta saída veio de uma conta a pagar. Para removê-la, desmarque a conta como paga em Contas a Pagar.");
+    if (!confirm("Excluir este lançamento?")) return;
+    const { error } = await db().from(tabela).delete().eq("id", id).eq("empresa_id", empresa!.id);
+    if (error) erro(error); else carregar();
+  }
+
+  const tp = { ent, r, adicionar, setEdit, excluir };
+  return <div className="space-y-6">
+    <div className="flex flex-wrap items-end justify-between gap-3 no-print">
+      <div><h1 className="text-2xl font-bold">Fechamento diário</h1><p className="text-slate-500 text-sm">{dataBR(data)}</p></div>
+      <div className="flex gap-2 items-end">
+        <Input type="date" value={data} onChange={(e: any) => e.target.value && setData(e.target.value)} />
+        <Btn onClick={() => window.print()} disabled={!fid}>🖨 IMPRIMIR FECHAMENTO</Btn></div></div>
+
+    <div className="no-print space-y-6">
+      <div className="grid lg:grid-cols-3 gap-4">
+        <Tabela {...tp} titulo="DINHEIRO" tipos={["dinheiro"]} />
+        <Tabela {...tp} titulo="CARTÃO" tipos={["debito", "credito"]} />
+        <Tabela {...tp} titulo="PIX" tipos={["pix"]} />
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-4">
+        <Card title="RESUMO DO FECHAMENTO"><table className="w-full text-sm"><tbody>
+          <tr><Td>DATA</Td><Td r>{dataBR(data)}</Td></tr>
+          <tr><Td>DINHEIRO</Td><Td r>{brl(r.dinheiro)}</Td></tr>
+          <tr><Td>CARTÃO</Td><Td r>{brl(r.cartao)}</Td></tr>
+          <tr><Td>PIX</Td><Td r>{brl(r.pix)}</Td></tr>
+          <tr className="font-bold text-base"><Td>TOTAL</Td><Td r>{brl(r.totalEntradas)}</Td></tr></tbody></table></Card>
+
+        <SaidasCard className="lg:col-span-2" sai={sai} cats={cats} nomeCat={nomeCat} total={r.totalSaidas}
+          onAdd={async (s) => {
+            try {
+              const dup = await q<any[]>(db().from("contas_pagar").select("nome").eq("empresa_id", empresa!.id).eq("status", "pago").eq("data_pagamento", data).eq("valor", s.valor));
+              if (dup.length && !confirm(`Atenção: já existe conta paga hoje com o mesmo valor (${dup.map((d) => d.nome).join(", ")}). Ela já é descontada no resultado mensal. Lançar mesmo assim como saída?`)) return;
+              const f = fid ?? (await garantirFechamento(empresa!.id, data));
+              const { error } = await db().from("saidas").insert({ ...s, empresa_id: empresa!.id, fechamento_id: f }); if (error) throw error; carregar();
+            } catch (e) { erro(e); }
+          }}
+          onEdit={(s) => s.conta_pagar_id ? alert("Saída vinculada a uma conta a pagar: edite pela tela Contas a Pagar.") : setEdit({ tabela: "saidas", reg: s })}
+          onDel={(s) => excluir("saidas", s.id, s.conta_pagar_id)} />
+      </div>
+
+      <Card title="RESULTADO DIÁRIO"><div className="grid grid-cols-3 gap-4 text-center">
+        <div><div className="text-xs text-slate-500">TOTAL DE ENTRADAS</div><div className="text-xl font-bold tabular-nums">{brl(r.totalEntradas)}</div></div>
+        <div><div className="text-xs text-slate-500">TOTAL DE SAÍDAS</div><div className="text-xl font-bold tabular-nums">{brl(r.totalSaidas)}</div></div>
+        <div><div className="text-xs text-slate-500">RESULTADO DIÁRIO</div><div className={`text-xl font-bold tabular-nums ${r.resultado < 0 ? "text-red-600" : "text-emerald-600"}`}>{brl(r.resultado)}</div></div></div></Card>
+
+      <Card title="Fechamentos anteriores"><div className="flex flex-wrap gap-2">
+        {ultimos.map((u) => <Btn key={u.data} v="outline" onClick={() => setData(u.data)}>{dataBR(u.data)}</Btn>)}
+        {!ultimos.length && <span className="text-sm text-slate-500">Nenhum fechamento ainda.</span>}</div></Card>
+    </div>
+
+    {/* ---------- COMPROVANTE PARA IMPRESSÃO ---------- */}
+    <div className="print-only"><div className="recibo">
+      <div style={{ textAlign: "center", fontWeight: 700, marginBottom: 4 }}>{empresa!.nome_fantasia || empresa!.razao_social}</div>
+      <table><tbody><tr><th>DATA</th><td className="v">{dataBR(data)}</td></tr></tbody></table>
+      <table><thead><tr><th colSpan={2}>FECHAMENTO</th></tr></thead><tbody>
+        <tr><td>DINHEIRO</td><td className="v">{brl(r.dinheiro)}</td></tr>
+        <tr><td>CARTÃO</td><td className="v">{brl(r.cartao)}</td></tr>
+        <tr><td>PIX</td><td className="v">{brl(r.pix)}</td></tr>
+        <tr className="t"><td>TOTAL</td><td className="v">{brl(r.totalEntradas)}</td></tr></tbody></table>
+      <table><thead><tr><th colSpan={2}>SAÍDAS</th></tr></thead><tbody>
+        {sai.map((s) => <tr key={s.id}><td>{s.descricao}</td><td className="v">{brl(toC(s.valor))}</td></tr>)}
+        {!sai.length && <tr><td colSpan={2}>—</td></tr>}
+        <tr className="t"><td>TOTAL SAÍDAS</td><td className="v">{brl(r.totalSaidas)}</td></tr></tbody></table>
+      <table><thead><tr><th colSpan={2}>RESUMO</th></tr></thead><tbody>
+        <tr><td>DATA</td><td className="v">{dataBR(data)}</td></tr>
+        <tr><td>TOTAL ENT.</td><td className="v">{brl(r.totalEntradas)}</td></tr>
+        <tr><td>TOTAL SAÍ.</td><td className="v">{brl(r.totalSaidas)}</td></tr>
+        <tr className="t"><td>LUCRO DIA</td><td className="v">{brl(r.resultado)}</td></tr></tbody></table>
+    </div></div>
+
+    <Modal open={!!edit} title="Editar lançamento" onClose={() => setEdit(null)}>
+      {edit && <EditForm edit={edit} cats={cats} onSalvo={() => { setEdit(null); carregar(); }} empresaId={empresa!.id} />}</Modal>
+  </div>;
+}
+
+function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className }: any) {
+  const novo = { descricao: "", categoria_id: "", valor: "", forma_pagamento: "Dinheiro", origem: "caixa" };
+  const [s, setS] = useState<any>(novo); const [k, setK] = useState(0);
+  const add = (e: any) => { e.preventDefault(); if (!s.valor || !s.descricao) return alert("Informe descrição e valor."); onAdd({ ...s, categoria_id: s.categoria_id || null }); setS(novo); setK(k + 1); };
+  return <Card title="SAÍDAS DIÁRIAS" className={className}>
+    <form onSubmit={add} className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end mb-3">
+      <Input placeholder="Descrição" value={s.descricao} onChange={(e: any) => setS({ ...s, descricao: e.target.value })} className="col-span-2" />
+      <Select value={s.categoria_id} onChange={(e: any) => setS({ ...s, categoria_id: e.target.value })}><option value="">Categoria</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
+      <Money key={k} value={s.valor} onChange={(v) => setS({ ...s, valor: v })} />
+      <Select value={s.forma_pagamento} onChange={(e: any) => setS({ ...s, forma_pagamento: e.target.value })}>{FORMAS.map((f) => <option key={f}>{f}</option>)}</Select>
+      <div className="flex gap-2"><Select value={s.origem} onChange={(e: any) => setS({ ...s, origem: e.target.value })} className="flex-1"><option value="caixa">Caixa</option><option value="banco">Banco</option></Select><Btn>+</Btn></div>
+    </form>
+    <table className="w-full text-sm"><thead><tr><Th>Descrição</Th><Th>Categoria</Th><Th>Forma</Th><Th>Origem</Th><Th r>Valor</Th><Th /></tr></thead><tbody>
+      {sai.map((x: any) => <tr key={x.id}><Td>{x.descricao}{x.conta_pagar_id && <span className="ml-2 text-[10px] bg-amber-100 text-amber-700 px-1 rounded">conta a pagar</span>}</Td><Td>{nomeCat(x.categoria_id)}</Td><Td>{x.forma_pagamento}</Td><Td>{ORIGENS[x.origem] ?? ""}</Td><Td r>{brl(toC(x.valor))}</Td>
+        <Td r><button className="text-slate-400 mr-2" onClick={() => onEdit(x)}>✎</button><button className="text-red-400" onClick={() => onDel(x)}>✕</button></Td></tr>)}
+      <tr className="font-bold"><Td>TOTAL DE SAÍDAS</Td><Td /><Td /><Td /><Td r>{brl(total)}</Td><Td /></tr></tbody></table>
+  </Card>;
+}
+
+function EditForm({ edit, cats, onSalvo, empresaId }: any) {
+  const [f, setF] = useState<any>({ ...edit.reg });
+  async function salvar(e: any) {
+    e.preventDefault(); if (!f.valor) return alert("Valor inválido.");
+    const campos = edit.tabela === "entradas" ? { tipo: f.tipo, valor: f.valor, referencia: f.referencia } :
+      { descricao: f.descricao, categoria_id: f.categoria_id || null, valor: f.valor, forma_pagamento: f.forma_pagamento, origem: f.origem };
+    const { error } = await db().from(edit.tabela).update(campos).eq("id", f.id).eq("empresa_id", empresaId);
+    if (error) erro(error); else onSalvo();
+  }
+  return <form onSubmit={salvar} className="space-y-3">
+    {edit.tabela === "entradas" ? <>
+      <Select label="Tipo" value={f.tipo} onChange={(e: any) => setF({ ...f, tipo: e.target.value })}><option value="dinheiro">Dinheiro</option><option value="debito">Cartão débito</option><option value="credito">Cartão crédito</option><option value="pix">Pix</option></Select>
+      <Input label="Referência / comanda" value={f.referencia ?? ""} onChange={(e: any) => setF({ ...f, referencia: e.target.value })} /></> : <>
+      <Input label="Descrição" value={f.descricao} onChange={(e: any) => setF({ ...f, descricao: e.target.value })} />
+      <Select label="Categoria" value={f.categoria_id ?? ""} onChange={(e: any) => setF({ ...f, categoria_id: e.target.value })}><option value="">—</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
+      <Select label="Forma de pagamento" value={f.forma_pagamento ?? ""} onChange={(e: any) => setF({ ...f, forma_pagamento: e.target.value })}>{FORMAS.map((x) => <option key={x}>{x}</option>)}</Select>
+      <Select label="Origem" value={f.origem ?? "caixa"} onChange={(e: any) => setF({ ...f, origem: e.target.value })}><option value="caixa">Caixa físico</option><option value="banco">Conta bancária</option></Select></>}
+    <Money label="Valor" value={f.valor} onChange={(v) => setF({ ...f, valor: v })} />
+    <Btn className="w-full">Salvar</Btn></form>;
+}
+
+function Tabela({ titulo, tipos, ent, r, adicionar, setEdit, excluir }: any) {
+    const [tipo, setTipo] = useState(tipos[0]); const [v, setV] = useState(""); const [ref, setRef] = useState(""); const [k, setK] = useState(0);
+    const linhas = ent.filter((e: any) => tipos.includes(e.tipo));
+    const add = (e: any) => { e.preventDefault(); if (!v) return alert("Informe um valor válido."); adicionar(tipo, v, ref); setV(""); setRef(""); setK(k + 1); };
+    return <Card title={titulo}>
+      <form onSubmit={add} className="flex gap-2 items-end mb-3 flex-wrap">
+        {tipos.length > 1 && <Select value={tipo} onChange={(e: any) => setTipo(e.target.value)} className="w-28"><option value="debito">Débito</option><option value="credito">Crédito</option></Select>}
+        <Money key={k} value={v} onChange={setV} className="w-28" />
+        <Input placeholder={tipos[0] === "dinheiro" ? "Comanda" : "Ref."} value={ref} onChange={(e: any) => setRef(e.target.value)} className="flex-1 min-w-[70px]" />
+        <Btn>+</Btn></form>
+      <div className="max-h-72 overflow-auto"><table className="w-full text-sm"><tbody>
+        {linhas.map((l: any, i: number) => <tr key={l.id}><Td className="text-slate-400 w-6">{i + 1}</Td>
+          {tipos.length > 1 && <Td><span className={`text-xs px-2 py-0.5 rounded ${l.tipo === "debito" ? "bg-sky-100 text-sky-700" : "bg-violet-100 text-violet-700"}`}>{l.tipo === "debito" ? "Débito" : "Crédito"}</span></Td>}
+          <Td className="text-slate-500">{l.referencia}</Td><Td r>{brl(toC(l.valor))}</Td>
+          <Td r><button className="text-slate-400 hover:text-slate-700 mr-2" onClick={() => setEdit({ tabela: "entradas", reg: l })}>✎</button>
+            <button className="text-red-400 hover:text-red-600" onClick={() => excluir("entradas", l.id)}>✕</button></Td></tr>)}
+      </tbody></table></div>
+      <div className="border-t mt-2 pt-2 text-sm space-y-1">
+        {tipos.length > 1 && <><div className="flex justify-between"><span>Total débito</span><b className="tabular-nums">{brl(r.debito)}</b></div>
+          <div className="flex justify-between"><span>Total crédito</span><b className="tabular-nums">{brl(r.credito)}</b></div></>}
+        <div className="flex justify-between text-base"><span className="font-semibold">TOTAL</span><b className="tabular-nums">{brl(sum(linhas, (l: any) => l.valor))}</b></div></div>
+    </Card>;
+  }
