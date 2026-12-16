@@ -17,8 +17,8 @@ export async function carregarPeriodo(empresa: string, ini: string, fim: string)
     ids.length ? q<any[]>(s.from("entradas").select("fechamento_id,tipo,valor").eq("empresa_id", empresa).in("fechamento_id", ids)) : [],
     ids.length ? q<any[]>(s.from("saidas").select("fechamento_id,valor,origem,conta_pagar_id,descricao,categoria_id").eq("empresa_id", empresa).in("fechamento_id", ids)) : [],
     q<any[]>(s.from("pagamentos_funcionarios").select("funcionario_id,data,valor,origem").eq("empresa_id", empresa).gte("data", ini).lte("data", fim)),
-    q<any[]>(s.from("contas_pagar").select("id,valor,origem").eq("empresa_id", empresa).eq("status", "pago").gte("data_pagamento", ini).lte("data_pagamento", fim)),
-    q<any[]>(s.from("contas_pagar").select("id,valor,vencimento").eq("empresa_id", empresa).eq("status", "pendente").gte("vencimento", ini).lte("vencimento", fim)),
+    q<any[]>(s.from("contas_pagar").select("id,valor,origem,nome,categoria_id,data_pagamento,vencimento").eq("empresa_id", empresa).eq("status", "pago").gte("data_pagamento", ini).lte("data_pagamento", fim)),
+    q<any[]>(s.from("contas_pagar").select("id,valor,vencimento,nome,categoria_id").eq("empresa_id", empresa).eq("status", "pendente").gte("vencimento", ini).lte("vencimento", fim)),
   ]);
   return { fechamentos, entradas, saidas, pagamentos, contasPagas, contasPendentes };
 }

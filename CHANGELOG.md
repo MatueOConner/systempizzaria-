@@ -3,6 +3,14 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.2.0 — 2026-12-16
+- Fechamento mensal com o visual da planilha: mesmas cores (cabeçalho laranja, DATA verde, linhas
+  cinza/branco, PAG. JOÃO amarelo, SAÍDAS amarelo-claro, TOTAL azul, totais em preto).
+- Mostra só os dias com lançamento (opção "Mostrar dias sem lançamento" para ver todos).
+- Novo bloco "Contas do mês" (como o fim da planilha) e caixas de FATURAMENTO BRUTO (vermelha)
+  e RESULTADO DO MÊS (preta), com a conta explicada passo a passo.
+- Fechamento diário com as mesmas cores; impressão do mensal sai colorida.
+
 ## v1.1.0 — 2026-12-16
 - Nova tela **Importar planilha antiga** (Configurações → Importar planilha antiga): lê as abas mensais
   do Excel, mostra prévia mês a mês comparando com os totais da planilha e importa numa única transação.

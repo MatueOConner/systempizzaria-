@@ -3,9 +3,10 @@ import { useState, type ReactNode } from "react";
 import { brl } from "@/lib/format";
 import { parseBRL, fromC, toC } from "@/lib/calc";
 
-export const Card = ({ title, children, right, className = "" }: { title?: ReactNode; children: ReactNode; right?: ReactNode; className?: string }) => (
-  <section className={`bg-white rounded-xl border border-slate-200 shadow-sm ${className}`}>
-    {title && <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100"><h2 className="font-semibold text-slate-800">{title}</h2>{right}</header>}
+/** cor = fundo do título (ex.: "var(--pl-cab)" para seguir as cores da planilha) */
+export const Card = ({ title, children, right, className = "", cor }: { title?: ReactNode; children: ReactNode; right?: ReactNode; className?: string; cor?: string }) => (
+  <section className={`bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden ${className}`}>
+    {title && <header className="flex items-center justify-between px-4 py-3 border-b border-slate-200" style={cor ? { background: cor } : undefined}><h2 className={`font-semibold ${cor ? "text-black" : "text-slate-800"}`}>{title}</h2>{right}</header>}
     <div className="p-4">{children}</div>
   </section>
 );

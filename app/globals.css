@@ -14,3 +14,32 @@ body { background: #f1f5f9; color: #0f172a; }
 .recibo th { background: #fff; text-align: center; font-weight: 700; }
 .recibo td.v { text-align: right; white-space: nowrap; }
 .recibo tr.t td { font-weight: 700; font-size: 12px; }
+
+/* ---------- Paleta da planilha original (cores do tema do Excel) ---------- */
+:root {
+  --pl-cab: #FBE5D6;      /* cabeçalho (laranja claro) */
+  --pl-data: #C5E0B4;     /* coluna DATA (verde) */
+  --pl-zebra: #D9D9D9;    /* linhas alternadas */
+  --pl-joao: #FFC000;     /* PAG. JOÃO */
+  --pl-saida: #FFE699;    /* SAÍDAS */
+  --pl-total: #DAE3F3;    /* TOTAL do dia */
+  --pl-bruto: #C00000;    /* FATURAMENTO BRUTO */
+  --pl-lateral: #F8CBAD;  /* cabeçalho de tabelas laterais */
+}
+.planilha { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.planilha th, .planilha td { border: 1px solid #1f2937; padding: 4px 10px; white-space: nowrap; }
+.planilha thead th { background: var(--pl-cab); font-weight: 700; font-size: 14px; text-align: center; color: #000; }
+.planilha td.data { background: var(--pl-data); text-align: center; }
+.planilha tbody tr:nth-child(odd) td.v { background: var(--pl-zebra); }
+.planilha td.v, .planilha td.joao, .planilha td.saida, .planilha td.total { text-align: right; }
+.planilha td.joao { background: var(--pl-joao); font-weight: 700; }
+.planilha td.saida { background: var(--pl-saida); }
+.planilha td.total { background: var(--pl-total); font-weight: 600; }
+.planilha td.zero { color: #6b7280; }
+.planilha tfoot td { background: #000; color: #fff; font-weight: 700; font-size: 15px; text-align: right; }
+.planilha tfoot td:first-child { text-align: center; }
+.planilha .conta-nome { color: #FF0000; font-weight: 700; }
+.planilha .conta-valor { background: var(--pl-saida); color: #FF0000; font-weight: 700; text-align: right; }
+.caixa-preta { background: #000; color: #fff; }
+.caixa-bruto { background: var(--pl-bruto); color: #fff; }
+@media print { .planilha, .caixa-preta, .caixa-bruto, .planilha * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

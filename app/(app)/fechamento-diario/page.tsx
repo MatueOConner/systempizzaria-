@@ -66,12 +66,12 @@ export default function FechamentoDiario() {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-4">
-        <Card title="RESUMO DO FECHAMENTO"><table className="w-full text-sm"><tbody>
-          <tr><Td>DATA</Td><Td r>{dataBR(data)}</Td></tr>
+        <Card title="RESUMO DO FECHAMENTO" cor="var(--pl-total)"><table className="w-full text-sm"><tbody>
+          <tr style={{ background: "var(--pl-data)" }}><Td>DATA</Td><Td r>{dataBR(data)}</Td></tr>
           <tr><Td>DINHEIRO</Td><Td r>{brl(r.dinheiro)}</Td></tr>
           <tr><Td>CARTÃO</Td><Td r>{brl(r.cartao)}</Td></tr>
           <tr><Td>PIX</Td><Td r>{brl(r.pix)}</Td></tr>
-          <tr className="font-bold text-base"><Td>TOTAL</Td><Td r>{brl(r.totalEntradas)}</Td></tr></tbody></table></Card>
+          <tr className="font-bold text-base" style={{ background: "var(--pl-total)" }}><Td>TOTAL</Td><Td r>{brl(r.totalEntradas)}</Td></tr></tbody></table></Card>
 
         <SaidasCard className="lg:col-span-2" sai={sai} cats={cats} nomeCat={nomeCat} total={r.totalSaidas}
           onAdd={async (s) => {
@@ -86,10 +86,11 @@ export default function FechamentoDiario() {
           onDel={(s) => excluir("saidas", s.id, s.conta_pagar_id)} />
       </div>
 
-      <Card title="RESULTADO DIÁRIO"><div className="grid grid-cols-3 gap-4 text-center">
-        <div><div className="text-xs text-slate-500">TOTAL DE ENTRADAS</div><div className="text-xl font-bold tabular-nums">{brl(r.totalEntradas)}</div></div>
-        <div><div className="text-xs text-slate-500">TOTAL DE SAÍDAS</div><div className="text-xl font-bold tabular-nums">{brl(r.totalSaidas)}</div></div>
-        <div><div className="text-xs text-slate-500">RESULTADO DIÁRIO</div><div className={`text-xl font-bold tabular-nums ${r.resultado < 0 ? "text-red-600" : "text-emerald-600"}`}>{brl(r.resultado)}</div></div></div></Card>
+      <div className="grid grid-cols-3 gap-3 text-center">
+        <div className="rounded-xl p-4 border border-slate-300" style={{ background: "var(--pl-total)" }}><div className="text-xs font-semibold">TOTAL ENT.</div><div className="text-2xl font-bold tabular-nums">{brl(r.totalEntradas)}</div></div>
+        <div className="rounded-xl p-4 border border-slate-300" style={{ background: "var(--pl-saida)" }}><div className="text-xs font-semibold">TOTAL SAÍ.</div><div className="text-2xl font-bold tabular-nums">{brl(r.totalSaidas)}</div></div>
+        <div className="caixa-preta rounded-xl p-4"><div className="text-xs font-semibold">LUCRO DIA</div><div className={`text-2xl font-bold tabular-nums ${r.resultado < 0 ? "text-red-400" : ""}`}>{brl(r.resultado)}</div></div>
+      </div>
 
       <Card title="Fechamentos anteriores"><div className="flex flex-wrap gap-2">
         {ultimos.map((u) => <Btn key={u.data} v="outline" onClick={() => setData(u.data)}>{dataBR(u.data)}</Btn>)}
@@ -125,7 +126,7 @@ function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className
   const novo = { descricao: "", categoria_id: "", valor: "", forma_pagamento: "Dinheiro", origem: "caixa" };
   const [s, setS] = useState<any>(novo); const [k, setK] = useState(0);
   const add = (e: any) => { e.preventDefault(); if (!s.valor || !s.descricao) return alert("Informe descrição e valor."); onAdd({ ...s, categoria_id: s.categoria_id || null }); setS(novo); setK(k + 1); };
-  return <Card title="SAÍDAS DIÁRIAS" className={className}>
+  return <Card title="SAÍDAS DIÁRIAS" className={className} cor="var(--pl-saida)">
     <form onSubmit={add} className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end mb-3">
       <Input placeholder="Descrição" value={s.descricao} onChange={(e: any) => setS({ ...s, descricao: e.target.value })} className="col-span-2" />
       <Select value={s.categoria_id} onChange={(e: any) => setS({ ...s, categoria_id: e.target.value })}><option value="">Categoria</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
@@ -136,7 +137,7 @@ function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className
     <table className="w-full text-sm"><thead><tr><Th>Descrição</Th><Th>Categoria</Th><Th>Forma</Th><Th>Origem</Th><Th r>Valor</Th><Th /></tr></thead><tbody>
       {sai.map((x: any) => <tr key={x.id}><Td>{x.descricao}{x.conta_pagar_id && <span className="ml-2 text-[10px] bg-amber-100 text-amber-700 px-1 rounded">conta a pagar</span>}</Td><Td>{nomeCat(x.categoria_id)}</Td><Td>{x.forma_pagamento}</Td><Td>{ORIGENS[x.origem] ?? ""}</Td><Td r>{brl(toC(x.valor))}</Td>
         <Td r><button className="text-slate-400 mr-2" onClick={() => onEdit(x)}>✎</button><button className="text-red-400" onClick={() => onDel(x)}>✕</button></Td></tr>)}
-      <tr className="font-bold"><Td>TOTAL DE SAÍDAS</Td><Td /><Td /><Td /><Td r>{brl(total)}</Td><Td /></tr></tbody></table>
+      <tr className="font-bold" style={{ background: "var(--pl-saida)" }}><Td>TOTAL DE SAÍDAS</Td><Td /><Td /><Td /><Td r>{brl(total)}</Td><Td /></tr></tbody></table>
   </Card>;
 }
 
@@ -165,7 +166,7 @@ function Tabela({ titulo, tipos, ent, r, adicionar, setEdit, excluir }: any) {
     const [tipo, setTipo] = useState(tipos[0]); const [v, setV] = useState(""); const [ref, setRef] = useState(""); const [k, setK] = useState(0);
     const linhas = ent.filter((e: any) => tipos.includes(e.tipo) || (tipos.includes("debito") && e.tipo === "cartao"));  // "cartao" = não separado (importado)
     const add = (e: any) => { e.preventDefault(); if (!v) return alert("Informe um valor válido."); adicionar(tipo, v, ref); setV(""); setRef(""); setK(k + 1); };
-    return <Card title={titulo}>
+    return <Card title={titulo} cor="var(--pl-cab)">
       <form onSubmit={add} className="flex gap-2 items-end mb-3 flex-wrap">
         {tipos.length > 1 && <Select value={tipo} onChange={(e: any) => setTipo(e.target.value)} className="w-28"><option value="debito">Débito</option><option value="credito">Crédito</option></Select>}
         <Money key={k} value={v} onChange={setV} className="w-28" />
