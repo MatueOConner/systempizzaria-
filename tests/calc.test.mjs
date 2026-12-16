@@ -34,3 +34,17 @@ test("taxas da maquininha (exemplos do dono)", () => {
   assert.equal(taxasDa({ taxas_cartao: { credito: 350 } }).credito, 350);
   assert.equal(lerPct("1,4"), 140); assert.equal(lerPct("abc"), null); assert.equal(pct(140), "1,4%");
 });
+
+import { funcionarioDaCategoria, nomeNaCategoria } from "../.test-build/pagFuncionario.js";
+test("categoria Pag <funcionário> vira pagamento", () => {
+  const fs = [{ id: 1, nome: "João" }, { id: 2, nome: "Maria Silva" }];
+  assert.equal(funcionarioDaCategoria("Pag João", fs)?.id, 1);
+  assert.equal(funcionarioDaCategoria("pag joao", fs)?.id, 1);
+  assert.equal(funcionarioDaCategoria("Pag. João", fs)?.id, 1);
+  assert.equal(funcionarioDaCategoria("Pagamento do João", fs)?.id, 1);
+  assert.equal(funcionarioDaCategoria("Pag Maria Silva", fs)?.id, 2);
+  assert.equal(funcionarioDaCategoria("Pagamentos diversos", fs), null);   // não é funcionário → continua saída
+  assert.equal(funcionarioDaCategoria("Compras", fs), null);
+  assert.equal(funcionarioDaCategoria("Pagode", fs), null);
+  assert.equal(nomeNaCategoria("Boy / motoboy"), null);
+});

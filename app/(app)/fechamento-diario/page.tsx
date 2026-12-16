@@ -7,6 +7,7 @@ import { resumoDiario, sum, toC } from "@/lib/calc";
 import { brl, dataBR, hojeISO } from "@/lib/format";
 import { Btn, Card, Input, Money, Select, Modal, Th, Td, erro } from "@/components/ui";
 import CalculadoraCartao from "@/components/CalculadoraCartao";
+import { funcionarioDaCategoria } from "@/lib/pagFuncionario";
 import { MODALIDADES, calcularTaxa, modalidade, pct, taxasDa, type Modalidade } from "@/lib/taxas";
 import { fromC } from "@/lib/calc";
 
@@ -20,8 +21,10 @@ export default function FechamentoDiario() {
   const [ent, setEnt] = useState<Ent[]>([]);
   const [sai, setSai] = useState<Sai[]>([]);
   const [cats, setCats] = useState<any[]>([]);
-  const [edit, setEdit] = useState<{ tabela: "entradas" | "saidas"; reg: any } | null>(null);
+  const [edit, setEdit] = useState<{ tabela: "entradas" | "saidas" | "pagamentos_funcionarios"; reg: any } | null>(null);
   const [ultimos, setUltimos] = useState<any[]>([]);
+  const [funcs, setFuncs] = useState<any[]>([]);
+  const [pags, setPags] = useState<any[]>([]);   // pagamentos a funcionários neste dia
 
   const carregar = useCallback(async () => {
     const s = db();
@@ -31,9 +34,11 @@ export default function FechamentoDiario() {
       setEnt(await q<Ent[]>(s.from("entradas").select("*").eq("empresa_id", empresa!.id).eq("fechamento_id", f.id).order("created_at")));
       setSai(await q<Sai[]>(s.from("saidas").select("*").eq("empresa_id", empresa!.id).eq("fechamento_id", f.id).order("created_at")));
     } else { setEnt([]); setSai([]); }
+    setPags(await q<any[]>(s.from("pagamentos_funcionarios").select("*").eq("empresa_id", empresa!.id).eq("data", data).order("created_at")));
     setUltimos(await q<any[]>(s.from("fechamentos_diarios").select("data").eq("empresa_id", empresa!.id).order("data", { ascending: false }).limit(10)));
   }, [empresa, data]);
   useEffect(() => { carregar().catch(erro); }, [carregar]);
+  useEffect(() => { db().from("funcionarios").select("id,nome,ativo").eq("empresa_id", empresa!.id).then(({ data }) => setFuncs(data ?? [])); }, [empresa]);
   useEffect(() => { db().from("categorias").select("*").eq("empresa_id", empresa!.id).eq("tipo", "saida").order("nome").then(({ data }) => setCats(data ?? [])); }, [empresa]);
 
   const r = resumoDiario(ent as any, sai);
@@ -90,9 +95,16 @@ export default function FechamentoDiario() {
           <tr><Td>PIX</Td><Td r>{brl(r.pix)}</Td></tr>
           <tr className="font-bold text-base" style={{ background: "var(--pl-total)" }}><Td>TOTAL</Td><Td r>{brl(r.totalEntradas)}</Td></tr></tbody></table></Card>
 
-        <SaidasCard className="lg:col-span-2" sai={sai} cats={cats} nomeCat={nomeCat} total={r.totalSaidas}
+        <SaidasCard className="lg:col-span-2" sai={sai} cats={cats} nomeCat={nomeCat} total={r.totalSaidas} pags={pags} funcs={funcs}
           onAdd={async (s) => {
             try {
+              // categoria "Pag <funcionário>": vai para a coluna PAG. <NOME>, não para as saídas
+              const func = funcionarioDaCategoria(nomeCat(s.categoria_id), funcs);
+              if (func) {
+                const { error } = await db().from("pagamentos_funcionarios").insert({ empresa_id: empresa!.id, funcionario_id: func.id, data, valor: s.valor,
+                  descricao: "Lançado no fechamento diário", forma_pagamento: null, origem: "caixa" });
+                if (error) throw error; carregar(); return;
+              }
               const dup = await q<any[]>(db().from("contas_pagar").select("nome").eq("empresa_id", empresa!.id).eq("status", "pago").eq("data_pagamento", data).eq("valor", s.valor));
               if (dup.length && !confirm(`Atenção: já existe conta paga hoje com o mesmo valor (${dup.map((d) => d.nome).join(", ")}). Ela já é descontada no resultado mensal. Lançar mesmo assim como saída?`)) return;
               const f = fid ?? (await garantirFechamento(empresa!.id, data));
@@ -100,7 +112,9 @@ export default function FechamentoDiario() {
             } catch (e) { erro(e); }
           }}
           onEdit={(s) => s.conta_pagar_id ? alert("Saída vinculada a uma conta a pagar: edite pela tela Contas a Pagar.") : setEdit({ tabela: "saidas", reg: s })}
-          onDel={(s) => excluir("saidas", s.id, s.conta_pagar_id)} />
+          onDel={(s) => excluir("saidas", s.id, s.conta_pagar_id)}
+          onEditPag={(p) => setEdit({ tabela: "pagamentos_funcionarios" as any, reg: p })}
+          onDelPag={(p) => excluir("pagamentos_funcionarios", p.id)} />
       </div>
 
       <div className="grid grid-cols-3 gap-3 text-center">
@@ -144,7 +158,8 @@ export default function FechamentoDiario() {
 }
 
 /** Saídas do dia: só CATEGORIA + VALOR (a descrição é o nome da categoria). */
-function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className }: any) {
+function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className, pags, funcs, onEditPag, onDelPag }: any) {
+  const nomeFunc = (id: string) => funcs.find((f: any) => f.id === id)?.nome ?? "Funcionário";
   const [cat, setCat] = useState(""); const [valor, setValor] = useState(""); const [k, setK] = useState(0);
   const add = (e: any) => {
     e.preventDefault();
@@ -155,7 +170,7 @@ function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className
   };
   return <Card title="SAÍDAS DIÁRIAS" className={className} cor="var(--pl-saida)">
     <form onSubmit={add} className="flex gap-2 items-end mb-3">
-      <Select value={cat} onChange={(e: any) => setCat(e.target.value)} className="flex-1 min-w-0"><option value="">Categoria</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
+      <Select value={cat} onChange={(e: any) => setCat(e.target.value)} className="flex-1 min-w-0"><option value="">Categoria</option>{cats.map((c: any) => { const f = funcionarioDaCategoria(c.nome, funcs); return <option key={c.id} value={c.id}>{c.nome}{f ? `  → coluna PAG. ${f.nome.toUpperCase()}` : ""}</option>; })}</Select>
       <Money key={k} value={valor} onChange={setValor} className="w-36" />
       <Btn>+</Btn>
     </form>
@@ -168,6 +183,13 @@ function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className
         <Td r className="whitespace-nowrap"><button className="text-slate-400 mr-2" onClick={() => onEdit(x)}>✎</button><button className="text-red-400" onClick={() => onDel(x)}>✕</button></Td></tr>; })}
       {!sai.length && <tr><Td className="text-slate-400">Nenhuma saída neste dia.</Td><Td /><Td /></tr>}
       <tr className="font-bold" style={{ background: "var(--pl-saida)" }}><Td>TOTAL DE SAÍDAS</Td><Td r>{brl(total)}</Td><Td /></tr></tbody></table>
+    {pags.length > 0 && <div className="mt-4">
+      <div className="text-xs font-semibold uppercase text-slate-500 mb-1">Pagamentos a funcionários hoje <span className="normal-case font-normal">(vão para a coluna PAG. do fechamento mensal — não somam nas saídas)</span></div>
+      <table className="w-full text-sm"><tbody>
+        {pags.map((p: any) => <tr key={p.id} style={{ background: "var(--pl-joao)" }}>
+          <Td className="font-semibold">PAG. {nomeFunc(p.funcionario_id).toUpperCase()}</Td><Td r className="whitespace-nowrap font-semibold">{brl(toC(p.valor))}</Td>
+          <Td r className="whitespace-nowrap"><button className="mr-2 opacity-70" onClick={() => onEditPag(p)}>✎</button><button className="text-red-700" onClick={() => onDelPag(p)}>✕</button></Td></tr>)}
+      </tbody></table></div>}
   </Card>;
 }
 
@@ -186,12 +208,20 @@ function EditForm({ edit, cats, onSalvo, empresaId, taxas }: any) {
       return error ? erro(error) : onSalvo();
     }
     if (!f.valor) return alert("Valor inválido.");
+    if (edit.tabela === "pagamentos_funcionarios") {
+      const { error } = await db().from("pagamentos_funcionarios").update({ valor: f.valor }).eq("id", f.id).eq("empresa_id", empresaId);
+      return error ? erro(error) : onSalvo();
+    }
     const campos = edit.tabela === "entradas" ? { tipo: f.tipo, valor: f.valor, referencia: f.referencia } :
       { categoria_id: f.categoria_id || null, valor: f.valor,
         descricao: !edit.reg.descricao || edit.reg.descricao === nomeDe(edit.reg.categoria_id) ? (nomeDe(f.categoria_id) || edit.reg.descricao || "Saída") : edit.reg.descricao };
     const { error } = await db().from(edit.tabela).update(campos).eq("id", f.id).eq("empresa_id", empresaId);
     if (error) erro(error); else onSalvo();
   }
+  if (edit.tabela === "pagamentos_funcionarios") return <form onSubmit={salvar} className="space-y-3">
+    <Money label="Valor do pagamento" value={f.valor} onChange={(v) => setF({ ...f, valor: v })} autoFocus />
+    <p className="text-xs text-slate-500">Para trocar o funcionário ou a data, exclua e lance de novo.</p>
+    <Btn className="w-full">Salvar</Btn></form>;
   if (calc) return <form onSubmit={salvar} className="space-y-3">
     <Select label="Modalidade" value={f.modalidade} onChange={(e: any) => setF({ ...f, modalidade: e.target.value })}>
       {MODALIDADES.map((m) => <option key={m.id} value={m.id}>{m.nome} ({pct(taxas[m.id])})</option>)}</Select>

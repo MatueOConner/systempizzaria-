@@ -3,6 +3,12 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.7.0 — 2026-12-16
+- Categoria de saída **"Pag <funcionário>"** (ex.: "Pag João") agora vira pagamento ao funcionário:
+  vai para a coluna PAG. JOÃO do fechamento mensal e não soma nas saídas diárias.
+  No Fechamento diário aparece num bloco amarelo próprio, com editar/excluir.
+- Saídas já lançadas com essa categoria foram transferidas para a coluna do funcionário (migração 0004).
+
 ## v1.6.0 — 2026-12-16
 - Saídas diárias simplificadas: só **Categoria + Valor** (sem descrição, forma de pagamento ou
   caixa/banco). A categoria fica escolhida para lançar várias seguidas; a descrição gravada é o nome
