@@ -5,9 +5,10 @@ import { db, auth } from "@/lib/db";
 import { q } from "@/lib/data";
 import { Btn, Card, Input, Select, Th, Td, erro } from "@/components/ui";
 import FormEmpresa from "@/components/FormEmpresa";
+import Link from "next/link";
 
 const TAB: Record<string, string> = { entradas: "Entrada", saidas: "Saída diária", contas_pagar: "Conta a pagar", pagamentos_funcionarios: "Pagamento funcionário",
-  funcionarios: "Funcionário", fechamentos_diarios: "Fechamento", categorias: "Categoria", empresas: "Empresa", contas_bancarias: "Conta bancária" };
+  funcionarios: "Funcionário", fechamentos_diarios: "Fechamento", categorias: "Categoria", empresas: "Empresa", contas_bancarias: "Conta bancária", importacoes: "Importação" };
 const ACAO: Record<string, string> = { INSERT: "Criou", UPDATE: "Alterou", DELETE: "Excluiu" };
 
 export default function Configuracoes() {
@@ -58,6 +59,10 @@ export default function Configuracoes() {
           <form onSubmit={addBanco} className="flex gap-2 mb-2"><Input placeholder="Nome (ex.: Conta PJ)" value={nb.nome} onChange={(e: any) => setNb({ ...nb, nome: e.target.value })} className="flex-1" />
             <Input placeholder="Banco" value={nb.banco} onChange={(e: any) => setNb({ ...nb, banco: e.target.value })} className="w-32" /><Btn>+</Btn></form>
           {bancos.map((b) => <div key={b.id} className="text-sm py-1">{b.nome} <span className="text-slate-400">{b.banco}</span></div>)}
+        </Card>
+        <Card title="Importar planilha antiga">
+          <p className="text-sm text-slate-600 mb-3">Traga os meses das planilhas de Excel para o sistema, com prévia e opção de desfazer.</p>
+          <Link href="/importar" className="inline-block px-3 py-2 rounded-lg text-sm font-medium bg-slate-900 text-white">Abrir importação</Link>
         </Card>
         <Card title="Segurança e backup">
           <form onSubmit={trocarSenha} className="flex flex-wrap gap-2 mb-3"><Input type="password" placeholder="Senha atual" value={atual} onChange={(e: any) => setAtual(e.target.value)} className="flex-1" /><Input type="password" placeholder="Nova senha (mín. 8)" value={senha} onChange={(e: any) => setSenha(e.target.value)} className="flex-1" /><Btn>Alterar senha</Btn></form>

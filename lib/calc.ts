@@ -23,17 +23,17 @@ export function parseBRL(txt: string): string | null {
   return c > 0 ? fromC(c) : null;
 }
 
-export type Entrada = { tipo: "dinheiro" | "debito" | "credito" | "pix"; valor: string };
+export type Entrada = { tipo: "dinheiro" | "debito" | "credito" | "cartao" | "pix"; valor: string };  // "cartao" = não separado (dados importados)
 export type Saida = { valor: string; origem?: string | null; conta_pagar_id?: string | null };
 
 /** Fechamento diário: Resultado = Entradas − Saídas */
 export function resumoDiario(entradas: Entrada[], saidas: Saida[]) {
   const by = (t: string) => sum(entradas.filter((e) => e.tipo === t), (e) => e.valor);
-  const dinheiro = by("dinheiro"), debito = by("debito"), credito = by("credito"), pix = by("pix");
-  const cartao = debito + credito;
+  const dinheiro = by("dinheiro"), debito = by("debito"), credito = by("credito"), cartaoNaoSeparado = by("cartao"), pix = by("pix");
+  const cartao = debito + credito + cartaoNaoSeparado;
   const totalEntradas = dinheiro + cartao + pix;
   const totalSaidas = sum(saidas, (s) => s.valor);
-  return { dinheiro, debito, credito, cartao, pix, totalEntradas, totalSaidas, resultado: totalEntradas - totalSaidas };
+  return { dinheiro, debito, credito, cartaoNaoSeparado, cartao, pix, totalEntradas, totalSaidas, resultado: totalEntradas - totalSaidas };
 }
 
 export type DadosPeriodo = {

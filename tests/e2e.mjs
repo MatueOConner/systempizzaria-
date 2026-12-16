@@ -69,3 +69,24 @@ ok((await dbq({ table: "auditoria", op: "delete", filters: [["empresa_id","eq",A
 
 const saude = await call("/api/saude", null, "GET", "");
 ok(saude.s === 200 && saude.j.migracoes >= 1, "health check responde com o banco migrado");
+
+// ---------- importação de planilha ----------
+const pacote = [{ aba: "NOV 26", ano: 2026, mes: 11,
+  dias: [{ data: "2026-11-02", entradas: [{ tipo: "dinheiro", valor: "100.00", referencia: "Importado" }, { tipo: "cartao", valor: "50.25", referencia: "Importado" }], saidas: [{ descricao: "Saídas do dia", valor: "10.00" }] },
+         { data: "2026-12-01", entradas: [{ tipo: "pix", valor: "999.00", referencia: "não deve entrar" }], saidas: [] }],
+  pagamentos: [{ funcionario: "João", data: "2026-11-30", valor: "300.00", descricao: "PAGAMENTOS" }],
+  contas: [{ nome: "Energia", categoria: "Energia", valor: "200.00", data: "2026-11-30" }, { nome: "Gás", categoria: "Gás", valor: "140.00", data: "2026-11-30" }, { nome: "Gás", categoria: "Gás", valor: "140.00", data: "2026-11-30" }] }];
+const imp = await call("/api/importar", { empresa_id: A.id, arquivo: "teste.xlsx", meses: pacote });
+ok(imp.j?.data?.dias === 1 && imp.j.data.diasPulados.includes("2026-12-01"), "importação grava o mês e pula dia que já tinha lançamentos");
+ok(imp.j?.data?.contas === 3, "contas iguais dentro do mesmo arquivo entram todas (2 gás de 140 no mesmo dia)");
+const naosep = (await dbq({ table: "entradas", filters: [["empresa_id","eq",A.id],["tipo","eq","cartao"]] })).j.data;
+ok(naosep.length === 1 && naosep[0].valor === "50.25", "cartão não separado gravado");
+ok((await call("/api/importar", { empresa_id: A.id, arquivo: "teste.xlsx", meses: pacote })).s === 400, "mesmo arquivo não é importado duas vezes");
+ok((await call("/api/importar", { empresa_id: Bz.id, arquivo: "x", meses: [{ ...pacote[0], dias: [{ data: "2026-11-03", entradas: [{ tipo: "debito; drop", valor: "1.00" }], saidas: [] }] }] })).s === 400, "importação recusa tipo inválido (e não grava nada)");
+const imps = (await dbq({ table: "importacoes", filters: [["empresa_id","eq",A.id]] })).j.data;
+ok((await call("/api/importar/desfazer", { importacao_id: imps[0].id }, "POST", ck2)).s === 400, "outro usuário não desfaz importação da empresa A");
+const des = await call("/api/importar/desfazer", { importacao_id: imps[0].id });
+const sobra = (await dbq({ table: "entradas", filters: [["empresa_id","eq",A.id],["tipo","eq","cartao"]] })).j.data;
+const dez1 = (await dbq({ table: "entradas", filters: [["empresa_id","eq",A.id],["fechamento_id","eq",f.id]] })).j.data;
+ok(des.j?.data?.entradas === 2 && sobra.length === 0 && dez1.length === 5, "desfazer remove só o que foi importado");
+ok((await call("/api/importar", { empresa_id: A.id, arquivo: "teste.xlsx", meses: pacote })).j?.data?.dias === 1, "depois de desfeita, pode importar de novo");

@@ -12,10 +12,10 @@ import { Recusado, mensagem } from "@/lib/server/erros";
  */
 export const dynamic = "force-dynamic";
 
-const POR_EMPRESA = new Set(["categorias", "contas_bancarias", "funcionarios", "fechamentos_diarios", "entradas", "saidas", "pagamentos_funcionarios", "contas_pagar", "auditoria"]);
-const SO_LEITURA = new Set(["auditoria"]);
+const POR_EMPRESA = new Set(["categorias", "contas_bancarias", "funcionarios", "fechamentos_diarios", "entradas", "saidas", "pagamentos_funcionarios", "contas_pagar", "auditoria", "importacoes"]);
+const SO_LEITURA = new Set(["auditoria", "importacoes"]);
 const OPS: Record<string, string> = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
-const PROTEGIDAS = new Set(["id", "empresa_id", "owner_id", "created_at"]);
+const PROTEGIDAS = new Set(["id", "empresa_id", "owner_id", "created_at", "importacao_id"]);
 const ID = /^[a-z_][a-z0-9_]*$/;
 
 const id = (s: string) => { if (typeof s !== "string" || !ID.test(s)) throw new Recusado(`Campo inválido: ${s}`); return `"${s}"`; };
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       if (Array.isArray(b.range)) { const [a, z] = b.range.map(Number); if (!Number.isInteger(a) || !Number.isInteger(z)) throw new Recusado("Intervalo inválido"); sql += ` offset ${a} limit ${Math.min(z - a + 1, 5000)}`; }
     } else if (op === "insert" || op === "upsert") {
       const linhas: any[] = Array.isArray(b.values) ? b.values : [b.values];
-      if (table === "empresas") linhas.forEach((l) => { delete l.id; delete l.owner_id; });
+      linhas.forEach((l) => { delete l.importacao_id; if (table === "empresas") { delete l.id; delete l.owner_id; } });
       const chaves = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
       const valores = linhas.map((l) => `(${chaves.map((k) => p(l[k] ?? null)).join(",")})`).join(",");
       sql = `insert into ${T} (${chaves.map(id).join(",")}) values ${valores}`;

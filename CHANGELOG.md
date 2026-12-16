@@ -3,6 +3,14 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.1.0 — 2026-12-16
+- Nova tela **Importar planilha antiga** (Configurações → Importar planilha antiga): lê as abas mensais
+  do Excel, mostra prévia mês a mês comparando com os totais da planilha e importa numa única transação.
+- Dias que já têm lançamentos no sistema são pulados; o mesmo arquivo não é importado duas vezes;
+  cada importação pode ser desfeita por completo.
+- Novo tipo de entrada "Cartão (não separado)" para meses antigos sem divisão débito/crédito.
+- Banco: migração 0002 (somente adições).
+
 ## v1.0.0 — 2026-12-15
 - Primeira versão do sistema de gestão financeira multiempresa.
 - Fechamento diário (dinheiro, cartão débito/crédito, pix, saídas, resultado, impressão).

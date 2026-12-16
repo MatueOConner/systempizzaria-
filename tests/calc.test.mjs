@@ -5,6 +5,10 @@ test("diário", () => {
   const r = resumoDiario([{tipo:"dinheiro",valor:"100.10"},{tipo:"debito",valor:"50"},{tipo:"credito",valor:"25.55"},{tipo:"pix",valor:"10"}],[{valor:"30.05"}]);
   assert.equal(r.cartao, 7555); assert.equal(r.totalEntradas, 18565); assert.equal(r.resultado, 15560);
 });
+test("cartão não separado entra no cartão e no faturamento", () => {
+  const r = resumoDiario([{tipo:"debito",valor:"10"},{tipo:"credito",valor:"20"},{tipo:"cartao",valor:"4695.64"},{tipo:"pix",valor:"1"}],[]);
+  assert.equal(r.cartaoNaoSeparado, 469564); assert.equal(r.cartao, 472564); assert.equal(r.totalEntradas, 472664);
+});
 test("mensal sem duplicidade", () => {
   const r = resultadoPeriodo({ fechamentos:[{id:"f",data:"2026-12-01"}],
     entradas:[{fechamento_id:"f",tipo:"dinheiro",valor:"1000"},{fechamento_id:"f",tipo:"pix",valor:"500"}],

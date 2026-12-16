@@ -48,8 +48,8 @@ export default function Relatorios() {
       if (f.tipo === "fat_diario") {
         const d = await carregarPeriodo(E, f.ini, f.fim);
         const rows = d.fechamentos.map((x) => { const r = resumoDiario(d.entradas.filter((e) => e.fechamento_id === x.id), d.saidas.filter((e) => e.fechamento_id === x.id));
-          return { data: dataBR(x.data), dinheiro: r.dinheiro, debito: r.debito, credito: r.credito, pix: r.pix, total: r.totalEntradas, saidas: r.totalSaidas, resultado: r.resultado }; });
-        out = { cols: [{ k: "data", l: "Data" }, { k: "dinheiro", l: "Dinheiro", money: true }, { k: "debito", l: "Débito", money: true }, { k: "credito", l: "Crédito", money: true }, { k: "pix", l: "Pix", money: true }, { k: "total", l: "Faturamento", money: true }, { k: "saidas", l: "Saídas", money: true }, { k: "resultado", l: "Resultado", money: true }], rows };
+          return { data: dataBR(x.data), dinheiro: r.dinheiro, debito: r.debito, credito: r.credito, naosep: r.cartaoNaoSeparado, pix: r.pix, total: r.totalEntradas, saidas: r.totalSaidas, resultado: r.resultado }; });
+        out = { cols: [{ k: "data", l: "Data" }, { k: "dinheiro", l: "Dinheiro", money: true }, { k: "debito", l: "Débito", money: true }, { k: "credito", l: "Crédito", money: true }, { k: "naosep", l: "Cartão (não sep.)", money: true }, { k: "pix", l: "Pix", money: true }, { k: "total", l: "Faturamento", money: true }, { k: "saidas", l: "Saídas", money: true }, { k: "resultado", l: "Resultado", money: true }], rows };
       } else if (["fat_mensal", "comparativo", "resultado"].includes(f.tipo)) {
         const ms = mesesEntre(f.ini, f.fim);
         const rs = await Promise.all(ms.map(async ([a, m]) => { const fim = `${a}-${pad(m)}-${new Date(a, m, 0).getDate()}`; return [a, m, resultadoPeriodo(await carregarPeriodo(E, `${a}-${pad(m)}-01`, fim))] as const; }));
@@ -85,7 +85,7 @@ export default function Relatorios() {
           ...pags.filter((p) => !f.funcionario || p.funcionario_id === f.funcionario).map((p) => ({ iso: p.data, tipo: "Funcionário", desc: `${nomeFunc(p.funcionario_id)} ${p.descricao ?? ""}`, cat: "Funcionários", origem: ORIGENS[p.origem], valor: -toC(p.valor) })),
           ...contas.filter((c) => !vinc.has(c.id)).map((c) => ({ iso: c.data_pagamento, tipo: "Conta paga", desc: c.nome, cat: nomeCat(c.categoria_id), catId: c.categoria_id, origem: ORIGENS[c.origem] ?? "", valor: -toC(c.valor) })),
         ];
-        if (f.tipo === "historico") rows.push(...d.entradas.map((e: any) => ({ iso: dataF.get(e.fechamento_id), tipo: "Entrada", desc: { dinheiro: "Dinheiro", debito: "Cartão débito", credito: "Cartão crédito", pix: "Pix" }[e.tipo as string], cat: "", origem: e.tipo === "dinheiro" ? "Caixa físico" : "Conta bancária", valor: toC(e.valor) })));
+        if (f.tipo === "historico") rows.push(...d.entradas.map((e: any) => ({ iso: dataF.get(e.fechamento_id), tipo: "Entrada", desc: { dinheiro: "Dinheiro", debito: "Cartão débito", credito: "Cartão crédito", cartao: "Cartão (não separado)", pix: "Pix" }[e.tipo as string], cat: "", origem: e.tipo === "dinheiro" ? "Caixa físico" : "Conta bancária", valor: toC(e.valor) })));
         if (f.categoria) rows = rows.filter((r) => r.catId === f.categoria);
         rows.sort((a, b) => (a.iso < b.iso ? -1 : 1));
         out = { cols: [{ k: "data", l: "Data" }, { k: "tipo", l: "Tipo" }, { k: "desc", l: "Descrição" }, { k: "cat", l: "Categoria" }, { k: "origem", l: "Origem" }, { k: "valor", l: "Valor", money: true }],

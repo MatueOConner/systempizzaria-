@@ -151,7 +151,7 @@ function EditForm({ edit, cats, onSalvo, empresaId }: any) {
   }
   return <form onSubmit={salvar} className="space-y-3">
     {edit.tabela === "entradas" ? <>
-      <Select label="Tipo" value={f.tipo} onChange={(e: any) => setF({ ...f, tipo: e.target.value })}><option value="dinheiro">Dinheiro</option><option value="debito">Cartão débito</option><option value="credito">Cartão crédito</option><option value="pix">Pix</option></Select>
+      <Select label="Tipo" value={f.tipo} onChange={(e: any) => setF({ ...f, tipo: e.target.value })}><option value="dinheiro">Dinheiro</option><option value="debito">Cartão débito</option><option value="credito">Cartão crédito</option>{f.tipo === "cartao" && <option value="cartao">Cartão (não separado)</option>}<option value="pix">Pix</option></Select>
       <Input label="Referência / comanda" value={f.referencia ?? ""} onChange={(e: any) => setF({ ...f, referencia: e.target.value })} /></> : <>
       <Input label="Descrição" value={f.descricao} onChange={(e: any) => setF({ ...f, descricao: e.target.value })} />
       <Select label="Categoria" value={f.categoria_id ?? ""} onChange={(e: any) => setF({ ...f, categoria_id: e.target.value })}><option value="">—</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
@@ -163,7 +163,7 @@ function EditForm({ edit, cats, onSalvo, empresaId }: any) {
 
 function Tabela({ titulo, tipos, ent, r, adicionar, setEdit, excluir }: any) {
     const [tipo, setTipo] = useState(tipos[0]); const [v, setV] = useState(""); const [ref, setRef] = useState(""); const [k, setK] = useState(0);
-    const linhas = ent.filter((e: any) => tipos.includes(e.tipo));
+    const linhas = ent.filter((e: any) => tipos.includes(e.tipo) || (tipos.includes("debito") && e.tipo === "cartao"));  // "cartao" = não separado (importado)
     const add = (e: any) => { e.preventDefault(); if (!v) return alert("Informe um valor válido."); adicionar(tipo, v, ref); setV(""); setRef(""); setK(k + 1); };
     return <Card title={titulo}>
       <form onSubmit={add} className="flex gap-2 items-end mb-3 flex-wrap">
@@ -173,14 +173,15 @@ function Tabela({ titulo, tipos, ent, r, adicionar, setEdit, excluir }: any) {
         <Btn>+</Btn></form>
       <div className="max-h-72 overflow-auto"><table className="w-full text-sm"><tbody>
         {linhas.map((l: any, i: number) => <tr key={l.id}><Td className="text-slate-400 w-6">{i + 1}</Td>
-          {tipos.length > 1 && <Td><span className={`text-xs px-2 py-0.5 rounded ${l.tipo === "debito" ? "bg-sky-100 text-sky-700" : "bg-violet-100 text-violet-700"}`}>{l.tipo === "debito" ? "Débito" : "Crédito"}</span></Td>}
+          {tipos.length > 1 && <Td><span className={`text-xs px-2 py-0.5 rounded ${l.tipo === "debito" ? "bg-sky-100 text-sky-700" : l.tipo === "credito" ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>{l.tipo === "debito" ? "Débito" : l.tipo === "credito" ? "Crédito" : "Não separado"}</span></Td>}
           <Td className="text-slate-500">{l.referencia}</Td><Td r>{brl(toC(l.valor))}</Td>
           <Td r><button className="text-slate-400 hover:text-slate-700 mr-2" onClick={() => setEdit({ tabela: "entradas", reg: l })}>✎</button>
             <button className="text-red-400 hover:text-red-600" onClick={() => excluir("entradas", l.id)}>✕</button></Td></tr>)}
       </tbody></table></div>
       <div className="border-t mt-2 pt-2 text-sm space-y-1">
         {tipos.length > 1 && <><div className="flex justify-between"><span>Total débito</span><b className="tabular-nums">{brl(r.debito)}</b></div>
-          <div className="flex justify-between"><span>Total crédito</span><b className="tabular-nums">{brl(r.credito)}</b></div></>}
+          <div className="flex justify-between"><span>Total crédito</span><b className="tabular-nums">{brl(r.credito)}</b></div>
+          {r.cartaoNaoSeparado > 0 && <div className="flex justify-between text-slate-500"><span>Não separado (importado)</span><b className="tabular-nums">{brl(r.cartaoNaoSeparado)}</b></div>}</>}
         <div className="flex justify-between text-base"><span className="font-semibold">TOTAL</span><b className="tabular-nums">{brl(sum(linhas, (l: any) => l.valor))}</b></div></div>
     </Card>;
   }
