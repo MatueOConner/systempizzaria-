@@ -3,6 +3,11 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.6.0 — 2026-12-16
+- Saídas diárias simplificadas: só **Categoria + Valor** (sem descrição, forma de pagamento ou
+  caixa/banco). A categoria fica escolhida para lançar várias seguidas; a descrição gravada é o nome
+  da categoria. Saídas antigas com descrição própria mostram o texto em letra menor.
+
 ## v1.5.0 — 2026-12-16
 - **Calculadora de cartão** no Fechamento diário (à direita; no celular, no topo): escolhe Débito,
   Crédito, Infinite DEB ou Infinite CRÉ, digita o valor da venda e o valor LÍQUIDO (venda − taxa

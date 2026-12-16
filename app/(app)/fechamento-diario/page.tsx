@@ -4,7 +4,7 @@ import { useEmpresa } from "@/lib/empresa";
 import { db } from "@/lib/db";
 import { q, garantirFechamento } from "@/lib/data";
 import { resumoDiario, sum, toC } from "@/lib/calc";
-import { brl, dataBR, hojeISO, FORMAS, ORIGENS } from "@/lib/format";
+import { brl, dataBR, hojeISO } from "@/lib/format";
 import { Btn, Card, Input, Money, Select, Modal, Th, Td, erro } from "@/components/ui";
 import CalculadoraCartao from "@/components/CalculadoraCartao";
 import { MODALIDADES, calcularTaxa, modalidade, pct, taxasDa, type Modalidade } from "@/lib/taxas";
@@ -143,27 +143,37 @@ export default function FechamentoDiario() {
   </div>;
 }
 
+/** Saídas do dia: só CATEGORIA + VALOR (a descrição é o nome da categoria). */
 function SaidasCard({ sai, cats, nomeCat, total, onAdd, onEdit, onDel, className }: any) {
-  const novo = { descricao: "", categoria_id: "", valor: "", forma_pagamento: "Dinheiro", origem: "caixa" };
-  const [s, setS] = useState<any>(novo); const [k, setK] = useState(0);
-  const add = (e: any) => { e.preventDefault(); if (!s.valor || !s.descricao) return alert("Informe descrição e valor."); onAdd({ ...s, categoria_id: s.categoria_id || null }); setS(novo); setK(k + 1); };
+  const [cat, setCat] = useState(""); const [valor, setValor] = useState(""); const [k, setK] = useState(0);
+  const add = (e: any) => {
+    e.preventDefault();
+    if (!cat) return alert("Escolha a categoria.");
+    if (!valor) return alert("Informe o valor.");
+    onAdd({ categoria_id: cat, descricao: nomeCat(cat), valor, forma_pagamento: null, origem: null });
+    setValor(""); setK(k + 1);   // mantém a categoria escolhida para lançar várias seguidas
+  };
   return <Card title="SAÍDAS DIÁRIAS" className={className} cor="var(--pl-saida)">
-    <form onSubmit={add} className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end mb-3">
-      <Input placeholder="Descrição" value={s.descricao} onChange={(e: any) => setS({ ...s, descricao: e.target.value })} className="col-span-2" />
-      <Select value={s.categoria_id} onChange={(e: any) => setS({ ...s, categoria_id: e.target.value })}><option value="">Categoria</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
-      <Money key={k} value={s.valor} onChange={(v) => setS({ ...s, valor: v })} />
-      <Select value={s.forma_pagamento} onChange={(e: any) => setS({ ...s, forma_pagamento: e.target.value })}>{FORMAS.map((f) => <option key={f}>{f}</option>)}</Select>
-      <div className="flex gap-2"><Select value={s.origem} onChange={(e: any) => setS({ ...s, origem: e.target.value })} className="flex-1"><option value="caixa">Caixa</option><option value="banco">Banco</option></Select><Btn>+</Btn></div>
+    <form onSubmit={add} className="flex gap-2 items-end mb-3">
+      <Select value={cat} onChange={(e: any) => setCat(e.target.value)} className="flex-1 min-w-0"><option value="">Categoria</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
+      <Money key={k} value={valor} onChange={setValor} className="w-36" />
+      <Btn>+</Btn>
     </form>
-    <table className="w-full text-sm"><thead><tr><Th>Descrição</Th><Th>Categoria</Th><Th>Forma</Th><Th>Origem</Th><Th r>Valor</Th><Th /></tr></thead><tbody>
-      {sai.map((x: any) => <tr key={x.id}><Td>{x.descricao}{x.conta_pagar_id && <span className="ml-2 text-[10px] bg-amber-100 text-amber-700 px-1 rounded">conta a pagar</span>}</Td><Td>{nomeCat(x.categoria_id)}</Td><Td>{x.forma_pagamento}</Td><Td>{ORIGENS[x.origem] ?? ""}</Td><Td r>{brl(toC(x.valor))}</Td>
-        <Td r><button className="text-slate-400 mr-2" onClick={() => onEdit(x)}>✎</button><button className="text-red-400" onClick={() => onDel(x)}>✕</button></Td></tr>)}
-      <tr className="font-bold" style={{ background: "var(--pl-saida)" }}><Td>TOTAL DE SAÍDAS</Td><Td /><Td /><Td /><Td r>{brl(total)}</Td><Td /></tr></tbody></table>
+    <table className="w-full text-sm"><thead><tr><Th>Categoria</Th><Th r>Valor</Th><Th /></tr></thead><tbody>
+      {sai.map((x: any) => { const c = nomeCat(x.categoria_id); return <tr key={x.id}>
+        <Td>{c || x.descricao}
+          {c && x.descricao && x.descricao !== c && <span className="block text-[11px] text-slate-400">{x.descricao}</span>}
+          {x.conta_pagar_id && <span className="ml-2 text-[10px] bg-amber-100 text-amber-700 px-1 rounded">conta a pagar</span>}</Td>
+        <Td r className="whitespace-nowrap">{brl(toC(x.valor))}</Td>
+        <Td r className="whitespace-nowrap"><button className="text-slate-400 mr-2" onClick={() => onEdit(x)}>✎</button><button className="text-red-400" onClick={() => onDel(x)}>✕</button></Td></tr>; })}
+      {!sai.length && <tr><Td className="text-slate-400">Nenhuma saída neste dia.</Td><Td /><Td /></tr>}
+      <tr className="font-bold" style={{ background: "var(--pl-saida)" }}><Td>TOTAL DE SAÍDAS</Td><Td r>{brl(total)}</Td><Td /></tr></tbody></table>
   </Card>;
 }
 
 function EditForm({ edit, cats, onSalvo, empresaId, taxas }: any) {
   const [f, setF] = useState<any>({ ...edit.reg });
+  const nomeDe = (id?: string | null) => cats.find((c: any) => c.id === id)?.nome ?? "";
   const calc = edit.tabela === "entradas" && !!f.modalidade;   // lançado pela calculadora de cartão
   const prev = calc && f.valor_bruto ? calcularTaxa(toC(f.valor_bruto), taxas[f.modalidade]) : null;
   async function salvar(e: any) {
@@ -177,7 +187,8 @@ function EditForm({ edit, cats, onSalvo, empresaId, taxas }: any) {
     }
     if (!f.valor) return alert("Valor inválido.");
     const campos = edit.tabela === "entradas" ? { tipo: f.tipo, valor: f.valor, referencia: f.referencia } :
-      { descricao: f.descricao, categoria_id: f.categoria_id || null, valor: f.valor, forma_pagamento: f.forma_pagamento, origem: f.origem };
+      { categoria_id: f.categoria_id || null, valor: f.valor,
+        descricao: !edit.reg.descricao || edit.reg.descricao === nomeDe(edit.reg.categoria_id) ? (nomeDe(f.categoria_id) || edit.reg.descricao || "Saída") : edit.reg.descricao };
     const { error } = await db().from(edit.tabela).update(campos).eq("id", f.id).eq("empresa_id", empresaId);
     if (error) erro(error); else onSalvo();
   }
@@ -192,10 +203,7 @@ function EditForm({ edit, cats, onSalvo, empresaId, taxas }: any) {
     {edit.tabela === "entradas" ? <>
       <Select label="Tipo" value={f.tipo} onChange={(e: any) => setF({ ...f, tipo: e.target.value })}><option value="dinheiro">Dinheiro</option><option value="debito">Cartão débito</option><option value="credito">Cartão crédito</option>{f.tipo === "cartao" && <option value="cartao">Cartão (não separado)</option>}<option value="pix">Pix</option></Select>
       <Input label="Referência / comanda" value={f.referencia ?? ""} onChange={(e: any) => setF({ ...f, referencia: e.target.value })} /></> : <>
-      <Input label="Descrição" value={f.descricao} onChange={(e: any) => setF({ ...f, descricao: e.target.value })} />
-      <Select label="Categoria" value={f.categoria_id ?? ""} onChange={(e: any) => setF({ ...f, categoria_id: e.target.value })}><option value="">—</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
-      <Select label="Forma de pagamento" value={f.forma_pagamento ?? ""} onChange={(e: any) => setF({ ...f, forma_pagamento: e.target.value })}>{FORMAS.map((x) => <option key={x}>{x}</option>)}</Select>
-      <Select label="Origem" value={f.origem ?? "caixa"} onChange={(e: any) => setF({ ...f, origem: e.target.value })}><option value="caixa">Caixa físico</option><option value="banco">Conta bancária</option></Select></>}
+      <Select label="Categoria" value={f.categoria_id ?? ""} onChange={(e: any) => setF({ ...f, categoria_id: e.target.value })}><option value="">—</option>{cats.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select></>}
     <Money label="Valor" value={f.valor} onChange={(v) => setF({ ...f, valor: v })} />
     <Btn className="w-full">Salvar</Btn></form>;
 }
