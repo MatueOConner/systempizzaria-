@@ -3,6 +3,15 @@
 Formato: cada versão publicada recebe uma tag `vX.Y.Z` no GitHub.
 Para voltar a uma versão anterior, veja "Desfazer uma atualização" no README.
 
+## v1.8.0 — 2026-12-16
+- Contas a pagar reorganizada por mês, com a lista de **contas fixas** sempre visível (Energia,
+  Internet, Água, Gás, Marketing, Tráfego pago): preenche valor e data e clica em Pagar (ou Enter).
+  Paga, mostra valor/data com editar e desfazer. Indicador "contas fixas em aberto".
+- "Gerenciar lista": adicionar, renomear, trocar categoria, reordenar e remover contas fixas (por empresa).
+- Meses antigos reconhecem as contas importadas da planilha na lista (pelo nome ou pela categoria).
+- "Outras contas do mês" para contas avulsas, com o funcionamento anterior (pendente, vencimento, pagar).
+- Banco: migração 0005 (somente adições + lista inicial).
+
 ## v1.7.0 — 2026-12-16
 - Categoria de saída **"Pag <funcionário>"** (ex.: "Pag João") agora vira pagamento ao funcionário:
   vai para a coluna PAG. JOÃO do fechamento mensal e não soma nas saídas diárias.

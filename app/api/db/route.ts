@@ -12,7 +12,7 @@ import { Recusado, mensagem } from "@/lib/server/erros";
  */
 export const dynamic = "force-dynamic";
 
-const POR_EMPRESA = new Set(["categorias", "contas_bancarias", "funcionarios", "fechamentos_diarios", "entradas", "saidas", "pagamentos_funcionarios", "contas_pagar", "auditoria", "importacoes"]);
+const POR_EMPRESA = new Set(["categorias", "contas_bancarias", "funcionarios", "fechamentos_diarios", "entradas", "saidas", "pagamentos_funcionarios", "contas_pagar", "auditoria", "importacoes", "contas_fixas"]);
 const SO_LEITURA = new Set(["auditoria", "importacoes"]);
 const OPS: Record<string, string> = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
 const PROTEGIDAS = new Set(["id", "empresa_id", "owner_id", "created_at", "importacao_id"]);

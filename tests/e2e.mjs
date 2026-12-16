@@ -97,3 +97,13 @@ ok(venda.s === 200 && venda.j.data[0].valor_bruto === "100.00" && venda.j.data[0
 ok((await dbq({ table: "entradas", op: "insert", values: { empresa_id: A.id, fechamento_id: f.id, tipo: "debito", valor: "120.00", valor_bruto: "100.00", taxa_bp: 200, modalidade: "debito" } })).s === 400, "banco recusa líquido maior que a venda");
 ok((await dbq({ table: "entradas", op: "insert", values: { empresa_id: A.id, fechamento_id: f.id, tipo: "debito", valor: "98.00", valor_bruto: "100.00", taxa_bp: 200, modalidade: "visa_gold" } })).s === 400, "banco recusa modalidade desconhecida");
 ok((await dbq({ table: "empresas", op: "update", values: { taxas_cartao: { debito: 150 } }, filters: [["id","eq",A.id]] })).j.data?.[0]?.taxas_cartao?.debito === 150, "taxas da empresa salvas");
+
+// ---------- contas fixas ----------
+const fixasA = (await dbq({ table: "contas_fixas", filters: [["empresa_id","eq",A.id]], order: [["ordem", true]] })).j.data;
+ok(fixasA.length === 6 && fixasA[0].nome === "Energia" && fixasA[0].categoria_id, "empresa nova já vem com a lista de contas fixas (Energia, Internet…)");
+const pagFixa = { empresa_id: A.id, nome: "Energia", categoria_id: fixasA[0].categoria_id, valor: "612.40", vencimento: "2026-12-10", data_pagamento: "2026-12-10", status: "pago", conta_fixa_id: fixasA[0].id, competencia: "2026-12-01" };
+ok((await dbq({ table: "contas_pagar", op: "insert", values: pagFixa })).s === 200, "pagar a Energia de dezembro grava a conta ligada à conta fixa");
+ok((await dbq({ table: "contas_pagar", op: "insert", values: { ...pagFixa, valor: "1.00" } })).s === 400, "a mesma conta fixa não é paga duas vezes no mesmo mês");
+ok((await dbq({ table: "contas_pagar", op: "insert", values: { ...pagFixa, competencia: "2027-01-01", vencimento: "2027-01-10", data_pagamento: "2027-01-10" } })).s === 200, "no mês seguinte a mesma conta fixa pode ser paga");
+ok((await dbq({ table: "contas_fixas", filters: [["empresa_id","eq",A.id]] }, ck2)).s === 403, "outro usuário não vê as contas fixas da empresa A");
+ok((await dbq({ table: "contas_fixas", op: "update", values: { ativo: false }, filters: [["empresa_id","eq",A.id],["id","eq",fixasA[5].id]] })).j.data?.[0]?.ativo === false, "remover conta fixa da lista só desativa");
