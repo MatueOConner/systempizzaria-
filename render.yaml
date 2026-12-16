@@ -1,0 +1,24 @@
+# Blueprint do Render — o site é atualizado automaticamente a cada push na branch main,
+# SOMENTE depois que as verificações do GitHub Actions (.github/workflows/ci.yml) passarem.
+services:
+  - type: web
+    name: gestao-financeira
+    runtime: node
+    plan: free                      # "starter" elimina a hibernação e libera o preDeployCommand
+    region: virginia
+    branch: main
+    autoDeployTrigger: checksPass   # publica só se TODOS os testes do GitHub passarem
+    buildCommand: npm ci && npm run build
+    # As migrações rodam antes de o servidor novo aceitar acessos. Se falharem, o servidor
+    # novo não sobe, o health check falha e o Render mantém a versão anterior no ar.
+    startCommand: npm run iniciar:producao
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: DATABASE_URL           # connection string do Neon (preencha no painel; nunca no código)
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CODIGO_PRIMEIRO_ACESSO
+        generateValue: true

@@ -1,0 +1,86 @@
+# Verificações automáticas. O Render só publica o site se TODOS os passos abaixo passarem
+# (render.yaml → autoDeployTrigger: checksPass). Se algo falhar, a versão atual continua no ar.
+name: Verificações
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Testes e verificações
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:            # banco descartável, só para os testes (nunca o de produção)
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: teste
+          POSTGRES_DB: teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:teste@localhost:5432/teste
+      SESSION_SECRET: segredo-apenas-para-testes-do-ci-0123456789
+      CODIGO_PRIMEIRO_ACESSO: codigo-de-teste-ci
+      PORT: "3100"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Migrações seguras e ausência de segredos
+        run: node scripts/verificar.mjs "${{ github.event.before || github.event.pull_request.base.sha }}"
+
+      - name: Testes das fórmulas financeiras
+        run: npm test
+
+      - name: Compilar o site
+        run: npm run build
+
+      - name: Verificar tipos (TypeScript)
+        run: npm run typecheck
+
+      - name: Migrações num banco vazio (e reexecução sem efeito)
+        run: |
+          npm run migrar
+          npm run migrar
+          npm run migrar:status
+
+      - name: Migrações sobre banco antigo (estrutura criada à mão, sem controle de versões)
+        run: |
+          psql "postgresql://postgres:teste@localhost:5432/postgres" -c "create database legado"
+          psql "postgresql://postgres:teste@localhost:5432/legado" -v ON_ERROR_STOP=1 -q -f db/migrations/0001_estrutura_inicial.sql
+          DATABASE_URL=postgresql://postgres:teste@localhost:5432/legado npm run migrar
+
+      - name: Teste de ponta a ponta (login, isolamento entre empresas, contas, histórico)
+        run: |
+          npm start > servidor.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:3100/api/saude && break; sleep 1; done
+          npm run test:e2e
+
+      - name: Log do servidor (se falhar)
+        if: failure()
+        run: cat servidor.log || true
